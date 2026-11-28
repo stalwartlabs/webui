@@ -224,7 +224,6 @@ export async function startAuthFlow(username: string, returnUrl?: string | null)
     code_challenge_method: codeChallengeMethod,
     state,
     login_hint: username,
-    prompt: 'login',
   });
 
   const scope = selectScopes(discovery);

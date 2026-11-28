@@ -168,11 +168,21 @@ export function jmapQuery(
   return jmapCall<JmapQueryResponse>(`${objectType}/query`, args, options.signal);
 }
 
+const DESTROY_CONTENTS_ARGS: ReadonlyMap<string, string> = new Map([
+  ['Mailbox', 'onDestroyRemoveEmails'],
+  ['Calendar', 'onDestroyRemoveEvents'],
+  ['AddressBook', 'onDestroyRemoveContents'],
+]);
+
 export function jmapSetArgs(objectType: string, set: JmapSetOptions, accountId?: string): Record<string, unknown> {
   const args: Record<string, unknown> = { accountId: accountId ?? getAccountId(objectType) };
   if (set.create && Object.keys(set.create).length > 0) args.create = set.create;
   if (set.update && Object.keys(set.update).length > 0) args.update = set.update;
-  if (set.destroy && set.destroy.length > 0) args.destroy = set.destroy;
+  if (set.destroy && set.destroy.length > 0) {
+    args.destroy = set.destroy;
+    const destroyContents = DESTROY_CONTENTS_ARGS.get(objectType);
+    if (destroyContents) args[destroyContents] = true;
+  }
   return args;
 }
 

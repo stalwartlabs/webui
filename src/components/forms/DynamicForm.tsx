@@ -21,6 +21,7 @@ import { UnsavedChangesDialog } from '@/components/forms/UnsavedChangesDialog';
 import { formFieldLabels } from '@/components/forms/formLogic';
 import { useDynamicForm, type DynamicFormModel, type DynamicFormOptions } from '@/components/forms/useDynamicForm';
 import type { FieldValues, RenderableSection } from '@/components/forms/formLogic';
+import { withDestroyContentsNotice } from '@/lib/destroyContents';
 import { cn } from '@/lib/utils';
 
 const SECTION_INDEX_MIN = 3;
@@ -299,10 +300,11 @@ export function DynamicForm({
         onOpenChange={setDeleteConfirmOpen}
         variant="destructive"
         title={t('form.deleteTitle', 'Delete {{name}}?', { name: capitalize(deleteLabel) })}
-        description={t(
-          'form.deleteDescription',
-          'This action cannot be undone. This will permanently delete this {{name}}.',
-          { name: deleteLabel },
+        description={withDestroyContentsNotice(
+          t('form.deleteDescription', 'This action cannot be undone. This will permanently delete this {{name}}.', {
+            name: deleteLabel,
+          }),
+          resolved.object.objectName,
         )}
         confirmLabel={t('common.delete', 'Delete')}
         onConfirm={model.remove}

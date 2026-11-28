@@ -151,6 +151,11 @@
     "viewDetails": "View details",
     "waiting": "Waiting for more events"
   },
+  "destroyContents": {
+    "AddressBook": "Every contact in it is deleted too.",
+    "Calendar": "Every event in it is deleted too.",
+    "Mailbox": "Every message in it is deleted too."
+  },
   "duration": {
     "days": "Days",
     "hours": "Hours",
