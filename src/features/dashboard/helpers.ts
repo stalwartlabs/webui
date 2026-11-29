@@ -249,6 +249,29 @@ export function bucketValues(
   });
 }
 
+export function chartBucketValues(
+  target: MetricTarget,
+  samples: Metric[],
+  from: Date,
+  to: Date,
+  bucketCount: number,
+  stacked: boolean,
+): (number | null)[] {
+  const values = bucketValues(target, samples, from, to, bucketCount);
+  const index = indexSamples(samples);
+  const kind = target.metrics.map((id) => index.get(id)?.[0]).find((m) => m !== undefined)?.['@type'];
+  if (kind === 'Gauge') {
+    if (!stacked) return values;
+    let lastSeen = 0;
+    return values.map((v) => {
+      if (v !== null) lastSeen = v;
+      return lastSeen;
+    });
+  }
+  if (kind === 'Histogram' && !stacked) return values;
+  return values.map((v) => v ?? 0);
+}
+
 export function cardValue(card: Card, samples: Metric[]): number {
   return reduceSamples(card, selectSamples(card, samples)) ?? 0;
 }
