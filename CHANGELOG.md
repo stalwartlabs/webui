@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [2.1.2] - Unreleased
+## [2.1.2] - 2026-11-29
 
 ### Fixed
 - Sign-in no longer sends `prompt=login`, so an existing single sign-on session at an external OpenID Connect provider is reused instead of asking for the login again.
@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file. This projec
 - Dashboard:
   - Counter charts drop to zero in empty intervals instead of repeating the last value, so a short burst (for example the morning DMARC and TLS reports) no longer shows as hours of steady activity.
   - Pass, ham and other good series are drawn in teal and fail or spam in red, instead of the reverse.
+- Mail Rules editor: alternatives and exceptions keep their place. Adding an exception no longer moves the "Add alternative" button below it, and the add buttons are evenly spaced.
 
 ## [2.1.1] - 2026-11-23
 

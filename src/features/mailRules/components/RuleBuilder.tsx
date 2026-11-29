@@ -210,8 +210,6 @@ export function RuleBuilderRow({ data: body, errors, readOnly, onFieldChange }: 
     );
   };
 
-  const emptyGroups = OPTIONAL_GROUPS.filter((name) => conditions[name].length === 0);
-
   return (
     <div className="space-y-1" data-testid="mail-rule-builder">
       <RulePreview body={body} incomplete={needsAction(actions)} />
@@ -225,35 +223,29 @@ export function RuleBuilderRow({ data: body, errors, readOnly, onFieldChange }: 
           <FieldScopeProvider name="conditions" readOnly={readOnly}>
             <div className="space-y-5">
               {group('matchAll')}
-              {OPTIONAL_GROUPS.filter((name) => conditions[name].length > 0).map(group)}
-              {!readOnly && emptyGroups.length > 0 && (
-                <ul className="space-y-2">
-                  {emptyGroups.map((name) => {
-                    const text = groupText(name);
-                    return (
-                      <li key={name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          autoFocus={focusGroup === name}
-                          onClick={() => {
-                            setFocusGroup(null);
-                            change(
-                              name,
-                              appendItem(groups[name], buildNewObjectValue(schema, MAIL_RULE_CONDITION_OBJECT)),
-                            );
-                          }}
-                        >
-                          <Plus className="size-4" aria-hidden="true" />
-                          {text.add}
-                        </Button>
-                        <span className="text-[12.5px] text-muted-foreground">{text.addHint}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              {OPTIONAL_GROUPS.map((name) => {
+                if (conditions[name].length > 0) return group(name);
+                if (readOnly) return null;
+                const text = groupText(name);
+                return (
+                  <div key={name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      autoFocus={focusGroup === name}
+                      onClick={() => {
+                        setFocusGroup(null);
+                        change(name, appendItem(groups[name], buildNewObjectValue(schema, MAIL_RULE_CONDITION_OBJECT)));
+                      }}
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      {text.add}
+                    </Button>
+                    <span className="text-[12.5px] text-muted-foreground">{text.addHint}</span>
+                  </div>
+                );
+              })}
             </div>
           </FieldScopeProvider>
         </Step>
