@@ -155,6 +155,7 @@ export function DynamicForm({
   const model = useDynamicForm(viewName, objectId, { accountId, fieldOverrides, createValues, showCreatedValues });
   const { schema, resolved, mode, isSingleton, state, isDirty, saving, loading, loadError } = model;
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [pendingInput, setPendingInput] = useState(false);
   const title = useFormTitle(model);
   const sectionPrefix = useId();
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
@@ -165,6 +166,7 @@ export function DynamicForm({
   const isCreate = mode === 'create';
   const readOnly = !isCreate && !canUpdate;
   const canDelete = !isCreate && !isSingleton && canDestroy;
+  const hasChanges = isDirty || pendingInput;
   const subtitle = (model.parentForm ?? model.variantForm)?.subtitle;
   const errorText = state.generalError ?? loadError;
   const header = (
@@ -222,7 +224,15 @@ export function DynamicForm({
 
       <div className={cn(showIndex && 'xl:grid xl:grid-cols-[11rem_minmax(0,1fr)] xl:items-start xl:gap-6')}>
         {showIndex && wide && <SectionIndex sections={model.sections} sectionId={sectionId} />}
-        <div className="space-y-3.5">
+        <div
+          className="space-y-3.5"
+          onInput={(e) => {
+            if (!pendingInput && e.target instanceof Node && e.currentTarget.contains(e.target)) setPendingInput(true);
+          }}
+          onBlur={() => {
+            if (pendingInput) setPendingInput(false);
+          }}
+        >
           <FormProvider
             schema={schema}
             mode={mode}
@@ -266,8 +276,13 @@ export function DynamicForm({
             <FloatingActionDivider />
           </>
         )}
-        {isDirty && (
-          <span className="flex items-center gap-2 px-2 text-[13px] text-ink-muted max-sm:hidden">
+        {!readOnly && (
+          <span
+            className={cn(
+              'flex items-center gap-2 px-2 text-[13px] text-ink-muted max-sm:hidden',
+              !hasChanges && 'invisible',
+            )}
+          >
             <FloatingActionDot />
             {t('form.unsavedChangesLabel', 'Unsaved changes')}
           </span>
@@ -281,7 +296,7 @@ export function DynamicForm({
             size="sm"
             className="shadow-none"
             onClick={() => void model.save()}
-            disabled={saving || (!isCreate && !isDirty)}
+            disabled={saving || (!isCreate && !hasChanges)}
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
