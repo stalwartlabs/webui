@@ -16,29 +16,10 @@ import NotFound from './pages/NotFound';
 import { AdminPanel } from './pages/AdminPanel.lazy';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { getBasePath } from './lib/basePath';
-import { loadLogoOnce } from './lib/logoCache';
 import { applyAccessTokenOverride } from './stores/authStore';
 import { QueryProvider } from './data/QueryProvider';
 import { bindQueryClientToAuth, queryClient } from './data/queryClient';
 
-(() => {
-  try {
-    const persisted = localStorage.getItem('stalwart-ui');
-    if (persisted) {
-      const parsed = JSON.parse(persisted);
-      const theme = parsed?.state?.theme;
-      if (theme === 'dark' || theme === 'light') {
-        document.documentElement.classList.toggle('dark', theme === 'dark');
-        return;
-      }
-    }
-    // eslint-disable-next-line no-empty
-  } catch {}
-  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  document.documentElement.classList.toggle('dark', !!prefersDark);
-})();
-
-loadLogoOnce();
 applyAccessTokenOverride();
 bindQueryClientToAuth(queryClient);
 

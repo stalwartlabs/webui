@@ -10,11 +10,13 @@ import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { BrandEffects } from '@/components/layout/BrandEffects';
 
 export default function App() {
   return (
     <ErrorBoundary>
       <TooltipProvider>
+        <BrandEffects />
         <Suspense fallback={<LoadingFallback fullScreen />}>
           <Outlet />
         </Suspense>

@@ -10,9 +10,18 @@ import { ChevronRight, Loader2, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Combobox } from '@/components/ui/combobox';
 import { ObjectSearchPopover } from '@/components/common/ObjectSearchPopover';
 import { FieldScopeProvider } from '@/components/forms/FormProvider';
-import { PanelContext, useFormContext, useInPanel } from '@/components/forms/formContext';
+import {
+  PanelContext,
+  PlaceholderContext,
+  useEnclosingValue,
+  useFormContext,
+  useInPanel,
+  usePlaceholders,
+} from '@/components/forms/formContext';
+import { TRANSLATION_KEY_ENUM, translationPlaceholders } from '@/extensions/placeholders';
 import { FieldControl } from '@/components/forms/widgets/FieldControl';
 import { EmbeddedObjectEditor } from '@/components/forms/widgets/EmbeddedObjectWidget';
 import { formatPlaceholder } from '@/components/forms/widgets/placeholders';
@@ -40,6 +49,8 @@ export function MapWidget({ type, formField, value, onChange, readOnly }: Widget
   const { t } = useTranslation();
   const { schema } = useFormContext();
   const inPanel = useInPanel();
+  const inheritedPlaceholders = usePlaceholders();
+  const enclosing = useEnclosingValue();
   const baseId = useId();
   const map = isRecord(value) ? value : {};
   const entries = Object.entries(map);
@@ -123,91 +134,99 @@ export function MapWidget({ type, formField, value, onChange, readOnly }: Widget
     </FieldScopeProvider>
   );
 
+  const translations =
+    type.keyClass.type === 'enum' &&
+    type.keyClass.enumName === TRANSLATION_KEY_ENUM &&
+    type.valueClass.type === 'object';
+  const placeholders = translations ? translationPlaceholders(inheritedPlaceholders, enclosing) : inheritedPlaceholders;
+
   return (
     <PanelContext value={true}>
-      <div
-        data-slot="map-widget"
-        className={cn('space-y-0.5 rounded-xl p-1.5', inPanel ? 'bg-card shadow-tile' : 'bg-muted')}
-      >
-        {!objectValues && entries.length > 0 && (formField.keyLabel || formField.valueLabel) && (
-          <div
-            aria-hidden="true"
-            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-3 px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-dim"
-          >
-            <span>{formField.keyLabel}</span>
-            <span>{formField.valueLabel}</span>
-          </div>
-        )}
-        {entries.map(([key, val]) =>
-          objectValues ? (
-            <div key={key} className={cn('rounded-lg', expanded.has(key) && (inPanel ? 'bg-muted' : 'bg-card'))}>
-              <div className="flex items-center gap-1 pr-1">
-                <button
-                  type="button"
-                  onClick={() => setOpen(key, !expanded.has(key))}
-                  aria-expanded={expanded.has(key)}
-                  aria-controls={`${baseId}-${key}`}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <ChevronRight
-                    className={cn(
-                      'h-4 w-4 shrink-0 text-dim transition-transform duration-200',
-                      expanded.has(key) && 'rotate-90',
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">
-                    <MapKeyLabel keyClass={type.keyClass} keyValue={key} />
-                  </span>
-                </button>
+      <PlaceholderContext value={placeholders}>
+        <div
+          data-slot="map-widget"
+          className={cn('space-y-0.5 rounded-xl p-1.5', inPanel ? 'bg-card shadow-tile' : 'bg-muted')}
+        >
+          {!objectValues && entries.length > 0 && (formField.keyLabel || formField.valueLabel) && (
+            <div
+              aria-hidden="true"
+              className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-3 px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-dim"
+            >
+              <span>{formField.keyLabel}</span>
+              <span>{formField.valueLabel}</span>
+            </div>
+          )}
+          {entries.map(([key, val]) =>
+            objectValues ? (
+              <div key={key} className={cn('rounded-lg', expanded.has(key) && (inPanel ? 'bg-muted' : 'bg-card'))}>
+                <div className="flex items-center gap-1 pr-1">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(key, !expanded.has(key))}
+                    aria-expanded={expanded.has(key)}
+                    aria-controls={`${baseId}-${key}`}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronRight
+                      className={cn(
+                        'h-4 w-4 shrink-0 text-dim transition-transform duration-200',
+                        expanded.has(key) && 'rotate-90',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">
+                      <MapKeyLabel keyClass={type.keyClass} keyValue={key} />
+                    </span>
+                  </button>
+                  {removeButton(key)}
+                </div>
+                {expanded.has(key) && (
+                  <div id={`${baseId}-${key}`} className="border-t border-border px-4">
+                    {valueControl(key, val)}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div
+                key={key}
+                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_2rem] items-center gap-3 rounded-lg py-1 pl-3 transition-colors hover:bg-muted-strong/60"
+              >
+                <span className="truncate text-sm font-medium">
+                  <MapKeyLabel keyClass={type.keyClass} keyValue={key} />
+                </span>
+                <div className="min-w-0">{valueControl(key, val)}</div>
                 {removeButton(key)}
               </div>
-              {expanded.has(key) && (
-                <div id={`${baseId}-${key}`} className="border-t border-border px-4">
-                  {valueControl(key, val)}
-                </div>
-              )}
+            ),
+          )}
+          {!readOnly && canAdd && (
+            <div className="flex items-center gap-2 p-1">
+              <MapKeyInput
+                keyClass={type.keyClass}
+                label={formField.keyLabel ?? t('field.newKey', 'New key')}
+                value={newKey}
+                onChange={setNewKey}
+                onKeyDown={handleKeyDown}
+                existingKeys={map}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addEntry}
+                disabled={!trimmedKey || Object.hasOwn(map, trimmedKey)}
+                className="shrink-0"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {t('field.add', 'Add')}
+              </Button>
             </div>
-          ) : (
-            <div
-              key={key}
-              className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_2rem] items-center gap-3 rounded-lg py-1 pl-3 transition-colors hover:bg-muted-strong/60"
-            >
-              <span className="truncate text-sm font-medium">
-                <MapKeyLabel keyClass={type.keyClass} keyValue={key} />
-              </span>
-              <div className="min-w-0">{valueControl(key, val)}</div>
-              {removeButton(key)}
-            </div>
-          ),
-        )}
-        {!readOnly && canAdd && (
-          <div className="flex items-center gap-2 p-1">
-            <MapKeyInput
-              keyClass={type.keyClass}
-              label={formField.keyLabel ?? t('field.newKey', 'New key')}
-              value={newKey}
-              onChange={setNewKey}
-              onKeyDown={handleKeyDown}
-              existingKeys={map}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={addEntry}
-              disabled={!trimmedKey || Object.hasOwn(map, trimmedKey)}
-              className="shrink-0"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {t('field.add', 'Add')}
-            </Button>
-          </div>
-        )}
-        {readOnly && entries.length === 0 && (
-          <p className="px-2.5 py-2 text-sm text-muted-foreground">{t('field.none', 'None')}</p>
-        )}
-      </div>
+          )}
+          {readOnly && entries.length === 0 && (
+            <p className="px-2.5 py-2 text-sm text-muted-foreground">{t('field.none', 'None')}</p>
+          )}
+        </div>
+      </PlaceholderContext>
     </PanelContext>
   );
 }
@@ -226,6 +245,8 @@ function ObjectIdKeyLabel({ objectName, id }: { objectName: string; id: string }
   return <>{label ?? id}</>;
 }
 
+const SEARCHABLE_KEYS = 10;
+
 interface MapKeyInputProps {
   keyClass: ScalarType;
   label: string;
@@ -241,6 +262,26 @@ function MapKeyInput({ keyClass, label, value, onChange, onKeyDown, existingKeys
   switch (keyClass.type) {
     case 'enum': {
       const variants = getEnum(schema, keyClass.enumName).filter((v) => !Object.hasOwn(existingKeys, v.name));
+      if (variants.length > SEARCHABLE_KEYS) {
+        return (
+          <div className="min-w-0 flex-1">
+            <Combobox
+              aria-label={label}
+              options={variants.map((v) => ({
+                value: v.name,
+                label: v.label,
+                description: v.name,
+                keywords: [v.name],
+              }))}
+              value={value}
+              onValueChange={onChange}
+              placeholder={t('field.selectKey', 'Select key...')}
+              searchPlaceholder={t('common.searchPlaceholder', 'Search...')}
+              emptyText={t('field.noMatches', 'No matches')}
+            />
+          </div>
+        );
+      }
       return (
         <Select value={value} onValueChange={onChange}>
           <SelectTrigger className="flex-1" aria-label={label}>

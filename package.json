@@ -1,9 +1,9 @@
 {
   "name": "stalwart-webui",
   "private": true,
-  "version": "2.1.3",
+  "version": "2.2.0",
   "stalwart": {
-    "minServerVersion": "1.0.0"
+    "minServerVersion": "1.2.4"
   },
   "description": "Stalwart WebUI",
   "type": "module",

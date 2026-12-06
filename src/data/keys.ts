@@ -27,6 +27,17 @@ export const jmapKeys = {
   blob: (blobId: string) => ['jmap', 'Blob', 'object', blobId] as const,
 };
 
+const BRAND_SOURCES: ReadonlySet<string> = new Set(['x:Branding', 'x:Tenant', 'x:Domain']);
+
+export function affectsBrand(objectName: string): boolean {
+  return BRAND_SOURCES.has(objectName);
+}
+
+export const brandingKeys = {
+  all: ['branding'] as const,
+  resolved: (domain: string | null) => ['branding', domain ?? ''] as const,
+};
+
 export const sessionKeys = {
   init: ['session', 'init'] as const,
 };

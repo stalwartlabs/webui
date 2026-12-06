@@ -28,6 +28,10 @@ import { SetWidget } from '@/components/forms/widgets/SetWidget';
 import { EmbeddedObjectWidget } from '@/components/forms/widgets/EmbeddedObjectWidget';
 import { ObjectListWidget } from '@/components/forms/widgets/ObjectListWidget';
 import { MapWidget } from '@/components/forms/widgets/MapWidget';
+import { EnumMapTableWidget } from '@/components/forms/widgets/EnumMapTableWidget';
+import { ImageWidget } from '@/components/forms/widgets/ImageWidget';
+import { ManagedBrandWidget } from '@/features/branding/ManagedBrandWidget';
+import { ImageValue } from '@/components/values/ImageValue';
 import { RateWidget } from '@/components/forms/widgets/RateWidget';
 import { ExpressionWidget } from '@/components/forms/widgets/ExpressionWidget';
 import { OtpAuthWidget, PasskeyRegistrationWidget } from '@/components/forms/widgets/LazyWidgets';
@@ -42,6 +46,7 @@ import type { ResolvedWidget, WidgetDefinition, WidgetKey, WidgetMatch, WidgetTr
 import type {
   FieldType,
   FieldTypeEnum,
+  FieldTypeMap,
   FieldTypeNumber,
   FieldTypeObject,
   FieldTypeObjectList,
@@ -63,9 +68,11 @@ type MatchedType<M extends WidgetMatch> = M extends { objectName: string }
           ? FieldTypeNumber
           : M extends { setOf: string }
             ? FieldTypeSet
-            : M extends { type: infer T }
-              ? Extract<FieldType, { type: T }>
-              : never;
+            : M extends { mapKeyEnum: string }
+              ? FieldTypeMap
+              : M extends { type: infer T }
+                ? Extract<FieldType, { type: T }>
+                : never;
 
 interface TypedDefinition<M extends WidgetMatch> extends Omit<WidgetDefinition, 'match' | 'Edit'> {
   match: M;
@@ -103,6 +110,13 @@ export const WIDGETS: readonly WidgetDefinition[] = [
     RowAddon: SievepadRowAddon,
   }),
   widget({ key: 'string:color', match: { stringFormat: ['color'] }, traits: SIDE, Edit: ColorWidget }),
+  widget({
+    key: 'string:image',
+    match: { stringFormat: ['image'] },
+    traits: { labelMode: 'group', readOnlyAsValue: true, layout: 'side' },
+    Edit: ImageWidget,
+    View: ImageValue,
+  }),
   widget({
     key: 'string:localTime',
     match: { stringFormat: ['localTime'] },
@@ -162,6 +176,12 @@ export const WIDGETS: readonly WidgetDefinition[] = [
     traits: { ...UNLABELLED, createOnly: true },
     Edit: PasskeyRegistrationWidget,
   }),
+  widget({
+    key: 'object:x:ManagedBrand',
+    match: { objectName: 'x:ManagedBrand' },
+    traits: GROUP_BLOCK,
+    Edit: ManagedBrandWidget,
+  }),
   widget({ key: 'objectList', match: { type: 'objectList' }, traits: GROUP_BLOCK, Edit: ObjectListWidget }),
   widget({
     key: 'objectList:x:WorkingHoursSlot',
@@ -178,6 +198,7 @@ export const WIDGETS: readonly WidgetDefinition[] = [
     Edit: SetWidget,
   }),
   widget({ key: 'map', match: { type: 'map' }, traits: GROUP_BLOCK, Edit: MapWidget }),
+  widget({ key: 'map:BrandField', match: { mapKeyEnum: 'BrandField' }, traits: GROUP_BLOCK, Edit: EnumMapTableWidget }),
 ];
 
 const UNSUPPORTED: ResolvedWidget = {
@@ -193,6 +214,7 @@ interface WidgetIndex {
   stringFormat: Map<string, WidgetDefinition>;
   numberFormat: Map<string, WidgetDefinition>;
   setOf: Map<string, WidgetDefinition>;
+  mapKeyEnum: Map<string, WidgetDefinition>;
   type: Map<string, WidgetDefinition>;
 }
 
@@ -204,6 +226,7 @@ function buildIndex(definitions: readonly WidgetDefinition[]): WidgetIndex {
     stringFormat: new Map(),
     numberFormat: new Map(),
     setOf: new Map(),
+    mapKeyEnum: new Map(),
     type: new Map(),
   };
   for (const definition of definitions) {
@@ -214,6 +237,7 @@ function buildIndex(definitions: readonly WidgetDefinition[]): WidgetIndex {
     else if ('stringFormat' in match) for (const f of match.stringFormat) index.stringFormat.set(f, definition);
     else if ('numberFormat' in match) for (const f of match.numberFormat) index.numberFormat.set(f, definition);
     else if ('setOf' in match) index.setOf.set(match.setOf, definition);
+    else if ('mapKeyEnum' in match) index.mapKeyEnum.set(match.mapKeyEnum, definition);
     else index.type.set(match.type, definition);
   }
   return index;
@@ -239,6 +263,10 @@ export function resolveWidget(type: FieldType): ResolvedWidget {
       return specific(INDEX.numberFormat, type.format, type);
     case 'set':
       return specific(INDEX.setOf, type.class.type, type);
+    case 'map':
+      return type.keyClass.type === 'enum'
+        ? specific(INDEX.mapKeyEnum, type.keyClass.enumName, type)
+        : (INDEX.type.get('map') ?? UNSUPPORTED);
     default:
       return INDEX.type.get(type.type) ?? UNSUPPORTED;
   }

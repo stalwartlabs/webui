@@ -34,6 +34,10 @@ export const PanelContext = createContext(false);
 
 export const EnclosingSchemaContext = createContext<string | null>(null);
 
+export const EnclosingValueContext = createContext<Readonly<Record<string, unknown>> | null>(null);
+
+export const PlaceholderContext = createContext<Readonly<Record<string, string>>>({});
+
 export function useFormContext(): FormContextValue {
   const ctx = useContext(FormContext);
   if (!ctx) throw new Error('Form widgets must be rendered inside a FormProvider');
@@ -50,6 +54,19 @@ export function useInPanel(): boolean {
 
 export function useEnclosingSchema(): string | null {
   return useContext(EnclosingSchemaContext);
+}
+
+export function useEnclosingValue(): Readonly<Record<string, unknown>> | null {
+  return useContext(EnclosingValueContext);
+}
+
+export function usePlaceholders(): Readonly<Record<string, string>> {
+  return useContext(PlaceholderContext);
+}
+
+export function usePlaceholder(name: string): string | undefined {
+  const placeholders = useContext(PlaceholderContext);
+  return Object.hasOwn(placeholders, name) ? placeholders[name] : undefined;
 }
 
 export function isEnterpriseLockedIn(ctx: FormContextValue, enterprise: boolean | undefined): boolean {

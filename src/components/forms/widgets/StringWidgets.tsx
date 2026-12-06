@@ -15,6 +15,7 @@ import { SECRET_MASK } from '@/lib/jmapUtils';
 import { cn } from '@/lib/utils';
 import { BufferedInput, BufferedTextarea } from '@/components/forms/widgets/BufferedInputs';
 import { formatPlaceholder, inputTypeFor } from '@/components/forms/widgets/placeholders';
+import { usePlaceholder } from '@/components/forms/formContext';
 import type { WidgetProps } from '@/components/forms/widgets/types';
 import type { FieldTypeString } from '@/types/schema';
 
@@ -29,6 +30,7 @@ function stringValue(value: unknown): string {
 export function TextWidget(props: WidgetProps<FieldTypeString>) {
   const { type, formField, value, readOnly, control } = props;
   const commit = stringCommitter(props);
+  const inherited = usePlaceholder(formField.name);
   return (
     <BufferedInput
       {...control}
@@ -36,7 +38,7 @@ export function TextWidget(props: WidgetProps<FieldTypeString>) {
       value={stringValue(value)}
       onCommit={commit}
       disabled={readOnly}
-      placeholder={formField.placeholder ?? formatPlaceholder(type.format)}
+      placeholder={formField.placeholder ?? inherited ?? formatPlaceholder(type.format)}
       minLength={type.minLength}
       maxLength={type.maxLength}
     />
@@ -46,12 +48,13 @@ export function TextWidget(props: WidgetProps<FieldTypeString>) {
 export function MultilineWidget(props: WidgetProps<FieldTypeString>) {
   const { type, formField, value, readOnly, control } = props;
   const commit = stringCommitter(props);
+  const inherited = usePlaceholder(formField.name);
   const common = {
     ...control,
     value: stringValue(value),
     onCommit: commit,
     disabled: readOnly,
-    placeholder: formField.placeholder,
+    placeholder: formField.placeholder ?? inherited,
     minLength: type.minLength,
     maxLength: type.maxLength,
   };
@@ -106,7 +109,8 @@ export function ColorWidget(props: WidgetProps<FieldTypeString>) {
         onChange={(e) => commit(e.target.value)}
         disabled={readOnly}
         aria-label={t('field.colorPicker', 'Color picker')}
-        className="h-9 w-14 cursor-pointer field-surface rounded-full p-1 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+        data-empty={str ? undefined : ''}
+        className="h-9 w-14 cursor-pointer field-surface rounded-full p-1 data-[empty]:checker-light data-[empty]:bg-clip-content data-[empty]:[&::-moz-color-swatch]:opacity-0 data-[empty]:[&::-webkit-color-swatch]:opacity-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
       />
       <BufferedInput
         {...control}

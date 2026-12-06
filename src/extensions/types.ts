@@ -50,6 +50,7 @@ export type WidgetKey =
   | 'string:multiline'
   | 'string:sieve'
   | 'string:color'
+  | 'string:image'
   | 'string:localTime'
   | 'string:localDate'
   | 'number'
@@ -66,11 +67,13 @@ export type WidgetKey =
   | 'object:x:Rate'
   | 'object:x:OtpAuth'
   | 'object:x:PasskeyRegistration'
+  | 'object:x:ManagedBrand'
   | 'objectList'
   | 'objectList:x:WorkingHoursSlot'
   | 'set'
   | 'set:enum'
   | 'map'
+  | 'map:BrandField'
   | 'unsupported';
 
 export type WidgetMatch =
@@ -80,6 +83,7 @@ export type WidgetMatch =
   | { stringFormat: readonly StringFormat[] }
   | { numberFormat: readonly NumberFormat[] }
   | { setOf: ScalarType['type'] }
+  | { mapKeyEnum: string }
   | { type: FieldType['type'] };
 
 export interface ValueProps {

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronsUpDown, Check, X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { optionMatchScore } from '@/lib/optionSearch';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -37,6 +38,7 @@ interface ComboboxProps {
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
   'aria-labelledby'?: string;
+  'aria-label'?: string;
 }
 
 export function Combobox({
@@ -58,6 +60,7 @@ export function Combobox({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [triggerWidth, setTriggerWidth] = useState<number | undefined>(undefined);
   const firstOpenRef = useRef(false);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open && triggerRef.current) {
@@ -100,9 +103,14 @@ export function Combobox({
         align="start"
         style={triggerWidth ? { width: triggerWidth } : undefined}
       >
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} />
-          <CommandList>
+        <Command filter={optionMatchScore}>
+          <CommandInput
+            placeholder={searchPlaceholder}
+            onValueChange={() => {
+              if (listRef.current) listRef.current.scrollTop = 0;
+            }}
+          />
+          <CommandList ref={listRef}>
             <CommandEmpty>{emptyText}</CommandEmpty>
             <CommandGroup>
               {nullable && (

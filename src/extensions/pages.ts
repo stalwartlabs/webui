@@ -77,6 +77,14 @@ export const PAGES: readonly PageOverride[] = [
     ),
   },
   {
+    match: { object: 'x:Branding' },
+    modes: ['singleton'],
+    component: lazyPage(
+      () => import('@/features/branding/BrandingPage'),
+      (m) => m.BrandingPage,
+    ),
+  },
+  {
     match: { object: 'VacationResponse' },
     modes: ['singleton'],
     component: lazyPage(

@@ -22,7 +22,7 @@ import {
 } from '@/lib/schemaResolver';
 import { coerceLabel } from '@/lib/objectOptions';
 import { layoutViewFor } from '@/lib/layout';
-import { switchVariantValues } from '@/lib/embeddedSchema';
+import { nestedFieldLabel, switchVariantValues } from '@/lib/embeddedSchema';
 import { errorMessage, friendlySetError, validationErrorMessage } from '@/lib/jmapErrors';
 import { logFormChange } from '@/lib/debug';
 import { useJmapObject } from '@/data/objects';
@@ -216,6 +216,7 @@ export function useDynamicForm(
       general: friendlySetError(error),
       invalidValue: t('form.invalidValue', 'Invalid value.'),
       validation: validationErrorMessage,
+      propertyLabel: schema ? (property) => nestedFieldLabel(schema, fields, state.data, property) : undefined,
     });
     dispatch({ type: 'setErrors', generalError: general, fieldErrors });
   };

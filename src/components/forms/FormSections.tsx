@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 import { FieldRow } from '@/components/forms/FieldRow';
 import { VariantSelect } from '@/components/forms/VariantSelect';
+import { EnclosingValueContext } from '@/components/forms/formContext';
 import type { EmbeddedVariant } from '@/lib/embeddedSchema';
 import { cn } from '@/lib/utils';
 import type { FieldErrors, FieldValues, RenderableSection } from '@/components/forms/formLogic';
@@ -40,7 +41,7 @@ export function FormSections({
   renderers,
 }: FormSectionsProps) {
   return (
-    <>
+    <EnclosingValueContext value={data}>
       {sections.map((section) => (
         <FormSectionCard key={section.key} id={sectionId?.(section.key)} title={section.title}>
           {section.fields.map(({ formField, field }) => {
@@ -84,7 +85,7 @@ export function FormSections({
           })}
         </FormSectionCard>
       ))}
-    </>
+    </EnclosingValueContext>
   );
 }
 

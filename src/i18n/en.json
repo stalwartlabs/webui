@@ -249,7 +249,8 @@
     "entriesOverLimit": "Not added, the limit is {{max}}: {{list}}",
     "entriesSample_one": "{{list}} and {{count}} more",
     "entriesSample_other": "{{list}} and {{count}} more",
-    "midnight": "midnight"
+    "midnight": "midnight",
+    "tableSummary": "{{changed}} of {{total}} changed"
   },
   "filters": {
     "after": "After",
@@ -768,5 +769,46 @@
     "search": "Search",
     "searchLabel": "Search {{label}}",
     "noMatch": "No entries match “{{search}}”."
+  },
+  "image": {
+    "wrongType": "Choose a {{types}} image.",
+    "tooLarge": "The image is {{size}}; the limit is {{limit}}.",
+    "notSquare": "The image is {{width}} × {{height}}; it must be square.",
+    "tooSmall": "The image is {{width}} × {{height}}; it must be at least {{min}} × {{min}}.",
+    "badUrl": "Enter an address that starts with https://.",
+    "unreadable": "The file could not be read as an image.",
+    "onDark": "Dark",
+    "onLight": "Light",
+    "squareMin": "square, at least {{min}} × {{min}}",
+    "upTo": "up to {{size}}",
+    "loadFailed": "The image could not be loaded.",
+    "remote": "Remote image",
+    "useUrl": "Use a URL",
+    "remove": "Remove",
+    "drop": "Drop an image here",
+    "upload": "Upload",
+    "url": "Image URL",
+    "replace": "Replace",
+    "reading": "Reading the image...",
+    "invalid": "Not an image"
+  },
+  "brand": {
+    "preview": "Preview",
+    "poweredBy": "Powered by Stalwart",
+    "previewSignIn": "Sign in to {{name}}",
+    "previewCredentials": "Enter your credentials to continue",
+    "previewSignInButton": "Sign in",
+    "previewInvite": "Invitation: Quarterly review",
+    "previewInviteWhen": "Thursday, 10:00 to 11:00 · Organizer: carol@example.com",
+    "previewAccept": "Accept",
+    "previewMaybe": "Maybe",
+    "previewDecline": "Decline",
+    "hidePreview": "Hide preview",
+    "previewSignInTab": "Sign-in page",
+    "previewEmailTab": "Email",
+    "previewScheme": "Colour scheme",
+    "light": "Light",
+    "dark": "Dark",
+    "previewNote": "Uses the values in this form. Empty fields show the built-in look."
   }
 }

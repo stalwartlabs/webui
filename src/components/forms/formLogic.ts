@@ -344,6 +344,7 @@ export interface SetErrorMessages {
   general: string;
   invalidValue: string;
   validation: (ve: ValidationError) => string;
+  propertyLabel?: (property: string) => string | undefined;
 }
 
 export function mapSetError(
@@ -354,10 +355,15 @@ export function mapSetError(
   const fieldErrors: FieldErrors = {};
   const extra: string[] = [];
   const validated = new Set(error.validationErrors?.map((ve) => ve.property));
+  const labels: string[] = [];
   for (const prop of error.properties ?? []) {
     const top = prop.split('/')[0];
-    if (top && knownFields.has(top)) fieldErrors[top] = error.description ?? messages.invalidValue;
-    else if (!validated.has(prop)) extra.push(`${prop}: ${messages.invalidValue}`);
+    if (top && knownFields.has(top)) {
+      const message = error.description ?? messages.invalidValue;
+      const label = prop !== top ? messages.propertyLabel?.(prop) : undefined;
+      if (label) labels.push(label);
+      fieldErrors[top] = label ? `${label}: ${message}` : message;
+    } else if (!validated.has(prop)) extra.push(`${prop}: ${messages.invalidValue}`);
   }
   for (const ve of error.validationErrors ?? []) {
     if (!ve.property) continue;
@@ -368,7 +374,8 @@ export function mapSetError(
       extra.push(`${ve.property}: ${ve.value && ve.value.length > 0 ? ve.value : ve.type}`);
     }
   }
-  return { general: [messages.general, ...extra].join('\n'), fieldErrors };
+  const general = labels.length > 0 ? `${messages.general} (${labels.join(', ')})` : messages.general;
+  return { general: [general, ...extra].join('\n'), fieldErrors };
 }
 
 export function combineForms(parent: Form | null, variant: Form | null): Form | null {

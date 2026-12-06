@@ -8,9 +8,18 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldRow } from '@/components/forms/FieldRow';
 import { VariantSelect } from '@/components/forms/VariantSelect';
-import { EnclosingSchemaContext, PanelContext, useFormContext, useInPanel } from '@/components/forms/formContext';
+import {
+  EnclosingSchemaContext,
+  EnclosingValueContext,
+  PanelContext,
+  PlaceholderContext,
+  useFormContext,
+  useInPanel,
+  usePlaceholders,
+} from '@/components/forms/formContext';
+import { derivedPlaceholders } from '@/extensions/placeholders';
 import { buildEmbeddedDefaults } from '@/lib/schemaResolver';
-import { embeddedEntries, isRecord, resolveEmbedded, switchVariantValues } from '@/lib/embeddedSchema';
+import { embeddedEntries, isEditableEntry, isRecord, resolveEmbedded, switchVariantValues } from '@/lib/embeddedSchema';
 import type { ControlProps, WidgetProps } from '@/components/forms/widgets/types';
 import { cn } from '@/lib/utils';
 import type { FieldTypeObject } from '@/types/schema';
@@ -35,6 +44,7 @@ export function EmbeddedObjectEditor({
   const { t } = useTranslation();
   const { schema, mode, baseline } = useFormContext();
   const inPanel = useInPanel();
+  const inherited = usePlaceholders();
   const [initial, setInitial] = useState({ baseline, value });
   if (initial.baseline !== baseline) setInitial({ baseline, value });
   const resolved = resolveEmbedded(schema, objectName, value);
@@ -54,7 +64,9 @@ export function EmbeddedObjectEditor({
     const original = mode === 'edit' ? initial.value : undefined;
     onChange(switchVariantValues(resolved.fields, target?.fields, value, defaults, original));
   };
-  const entries = embeddedEntries(resolved).filter(({ field }) => field.update !== 'serverSet');
+  const entries = embeddedEntries(resolved, isEditableEntry);
+  const derived = derivedPlaceholders(schema, resolved.schemaName, obj);
+  const placeholders = derived ? { ...inherited, ...derived } : inherited;
 
   if (!resolved.variants && entries.length === 0) return null;
 
@@ -82,17 +94,35 @@ export function EmbeddedObjectEditor({
           </div>
         )}
         {entries.length > 0 && (
-          <div className={cn('divide-y divide-border', frame === 'rule' && '[&>[data-slot=field-row]]:py-3')}>
+          <div
+            className={cn(
+              'divide-y divide-border [&>[data-slot=embedded-section]+*]:border-t-0',
+              frame === 'rule' && '[&>[data-slot=field-row]]:py-3',
+            )}
+          >
             <EnclosingSchemaContext value={resolved.schemaName}>
-              {entries.map(({ formField, field }) => (
-                <FieldRow
-                  key={formField.name}
-                  field={field}
-                  formField={formField}
-                  value={obj[formField.name]}
-                  onChange={(v) => onChange({ ...obj, [formField.name]: v })}
-                />
-              ))}
+              <EnclosingValueContext value={obj}>
+                <PlaceholderContext value={placeholders}>
+                  {entries.map(({ formField, field, section }) => [
+                    section && (
+                      <h3
+                        key={`section:${formField.name}`}
+                        data-slot="embedded-section"
+                        className="pb-0 pt-5 font-display text-[11px] font-semibold uppercase tracking-wider text-dim first:pt-3"
+                      >
+                        {section}
+                      </h3>
+                    ),
+                    <FieldRow
+                      key={formField.name}
+                      field={field}
+                      formField={formField}
+                      value={obj[formField.name]}
+                      onChange={(v) => onChange({ ...obj, [formField.name]: v })}
+                    />,
+                  ])}
+                </PlaceholderContext>
+              </EnclosingValueContext>
             </EnclosingSchemaContext>
           </div>
         )}
