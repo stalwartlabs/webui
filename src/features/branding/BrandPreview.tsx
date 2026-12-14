@@ -13,7 +13,7 @@ const BrandPreviewPanel = lazy(() =>
   import('@/features/branding/BrandPreviewPanel').then((m) => ({ default: m.BrandPreviewPanel })),
 );
 
-export function BrandPreview({ data }: { data: unknown }) {
+export function BrandPreview({ draft: data }: { draft: unknown }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const pill = useRef<HTMLButtonElement>(null);

@@ -10,7 +10,9 @@ import { persist } from 'zustand/middleware';
 export interface AccountInfo {
   name: string;
   isPersonal: boolean;
+  isReadOnly?: boolean;
   hasManagement: boolean;
+  capabilities?: readonly string[];
 }
 
 export interface AuthState {
@@ -25,6 +27,8 @@ export interface AuthState {
   accounts: Record<string, AccountInfo>;
   primaryAccountId: string | null;
   activeAccountId: string | null;
+  bookingAccountId: string | null;
+  refusedBookingAccounts: readonly string[];
   apiUrl: string | null;
   maxObjectsInGet: number;
   maxObjectsInSet: number;
@@ -47,6 +51,8 @@ export interface AuthState {
     maxObjectsInSet?: number,
   ) => void;
   switchAccount: (accountId: string) => void;
+  setBookingAccount: (accountId: string | null) => void;
+  refuseBookingAccount: (accountId: string) => void;
   logout: () => void;
   expireSession: () => void;
   isAuthenticated: () => boolean;
@@ -69,6 +75,8 @@ export const useAuthStore = create<AuthState>()(
       accounts: {},
       primaryAccountId: null,
       activeAccountId: null,
+      bookingAccountId: null,
+      refusedBookingAccounts: [],
       apiUrl: null,
       maxObjectsInGet: 500,
       maxObjectsInSet: 500,
@@ -90,11 +98,12 @@ export const useAuthStore = create<AuthState>()(
       },
 
       setSession: (accounts, primaryAccountId, apiUrl, maxObjectsInGet, maxObjectsInSet) => {
-        const current = get().activeAccountId;
+        const { activeAccountId: current, bookingAccountId: booking } = get();
         set({
           accounts,
           primaryAccountId,
           activeAccountId: current && accounts[current] ? current : primaryAccountId,
+          bookingAccountId: booking && accounts[booking] && !accounts[booking].isReadOnly ? booking : null,
           apiUrl,
           ...(maxObjectsInGet !== undefined ? { maxObjectsInGet } : {}),
           ...(maxObjectsInSet !== undefined ? { maxObjectsInSet } : {}),
@@ -104,8 +113,20 @@ export const useAuthStore = create<AuthState>()(
       switchAccount: (accountId) => {
         const { accounts, activeAccountId } = get();
         if (accounts[accountId] && accountId !== activeAccountId) {
-          set({ activeAccountId: accountId });
+          set({ activeAccountId: accountId, bookingAccountId: null });
         }
+      },
+
+      setBookingAccount: (accountId) => {
+        const state = get();
+        const known = accountId && Object.hasOwn(state.accounts, accountId) ? accountId : null;
+        const next = known === managementAccountId(state) ? null : known;
+        if (next !== state.bookingAccountId) set({ bookingAccountId: next });
+      },
+
+      refuseBookingAccount: (accountId) => {
+        const refused = get().refusedBookingAccounts;
+        if (!refused.includes(accountId)) set({ refusedBookingAccounts: [...refused, accountId] });
       },
 
       logout: () => {
@@ -121,6 +142,8 @@ export const useAuthStore = create<AuthState>()(
           accounts: {},
           primaryAccountId: null,
           activeAccountId: null,
+          bookingAccountId: null,
+          refusedBookingAccounts: [],
           apiUrl: null,
           sessionExpired: false,
         });
@@ -171,10 +194,25 @@ export const useAuthStore = create<AuthState>()(
           clientId: state.clientId,
           resource: state.resource,
           activeAccountId: state.activeAccountId,
+          bookingAccountId: state.bookingAccountId,
         }) as AuthState,
     },
   ),
 );
+
+export function managementAccountId(
+  state: Pick<AuthState, 'accounts' | 'primaryAccountId' | 'activeAccountId'>,
+): string | null {
+  const { accounts, primaryAccountId, activeAccountId } = state;
+  return activeAccountId && Object.hasOwn(accounts, activeAccountId) && accounts[activeAccountId].hasManagement
+    ? activeAccountId
+    : primaryAccountId;
+}
+
+export function selectActiveAccount(state: AuthState): AccountInfo | null {
+  const { accounts, activeAccountId } = state;
+  return activeAccountId && Object.hasOwn(accounts, activeAccountId) ? accounts[activeAccountId] : null;
+}
 
 export function selectActiveAccountIsPersonal(state: AuthState): boolean {
   const { accounts, activeAccountId } = state;

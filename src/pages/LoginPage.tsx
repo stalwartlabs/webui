@@ -5,7 +5,7 @@
  */
 
 import { type FormEvent, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Loader2 } from 'lucide-react';
 
@@ -15,13 +15,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { startAuthFlow } from '@/services/auth/oauth';
 import { errorMessage } from '@/lib/jmapErrors';
+import { LOGIN_HINT_PARAM, parseLoginHint } from '@/lib/loginHint';
 import { useAuthStore } from '@/stores/authStore';
 
 export default function LoginPage() {
   const { t } = useTranslation();
   const location = useLocation();
   const originalPath = (location.state as { from?: string } | null)?.from ?? null;
-  const [username, setUsername] = useState('');
+  const [searchParams] = useSearchParams();
+  const [hint] = useState(() => parseLoginHint(searchParams.get(LOGIN_HINT_PARAM)));
+  const [username, setUsername] = useState(hint);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const sessionExpired = useAuthStore((s) => s.sessionExpired);
@@ -65,7 +68,7 @@ export default function LoginPage() {
             id="username"
             type="text"
             autoComplete="username"
-            autoFocus
+            autoFocus={!hint}
             placeholder={t('login.usernamePlaceholder', 'user@example.com')}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -85,7 +88,7 @@ export default function LoginPage() {
             </p>
           )}
 
-          <Button type="submit" size="lg" className="w-full" disabled={loading || !username.trim()}>
+          <Button type="submit" size="lg" className="w-full" autoFocus={!!hint} disabled={loading || !username.trim()}>
             {loading ? (
               <Loader2 className="animate-spin" />
             ) : (

@@ -47,7 +47,8 @@ export function bindQueryClientToAuth(client: QueryClient): () => void {
       client.clear();
       return;
     }
-    if (prev.activeAccountId !== null && state.activeAccountId !== prev.activeAccountId) {
+    const switched = prev.activeAccountId !== null && state.activeAccountId !== prev.activeAccountId;
+    if (switched || state.bookingAccountId !== prev.bookingAccountId) {
       void client.resetQueries({
         queryKey: jmapKeys.all,
         predicate: (query) => accountChanged(query.queryKey, prev, state),

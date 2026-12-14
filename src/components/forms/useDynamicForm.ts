@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-import { useEffect, useReducer, type ComponentType } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useReducer } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSchemaStore } from '@/stores/schemaStore';
 import { usePermissionCheckers } from '@/hooks/usePermissions';
@@ -27,18 +27,24 @@ import { errorMessage, friendlySetError, validationErrorMessage } from '@/lib/jm
 import { logFormChange } from '@/lib/debug';
 import { useJmapObject } from '@/data/objects';
 import { useJmapSet } from '@/data/mutations';
+import { SECRET_MASK } from '@/lib/jmapUtils';
+import { jmapGetOne } from '@/services/jmap/client';
+import { objectHasRights, RIGHTS_PROPERTY } from '@/lib/recordRights';
 import {
   buildCreatePayload,
   buildSections,
+  changedKeys,
   buildUpdatePatch,
   collectBlobUploads,
   collectFetchProperties,
   combineForms,
+  conflictFieldErrors,
   filterAccessibleFields,
   formFieldNames,
-  isOtpAuthValid,
+  formValidationIssue,
   mapSetError,
   mergeFieldErrors,
+  rendersNestedPath,
   validateFormat,
   validateRequired,
   validatedFieldNames,
@@ -46,15 +52,26 @@ import {
   withoutSectionTitles,
   type FieldErrors,
   type FieldValues,
+  type FormatMessages,
 } from '@/components/forms/formLogic';
 import { formReducer, initialFormState, isFormDirty, type FormState } from '@/components/forms/formReducer';
 import { useUnsavedChangesGuard } from '@/components/forms/useUnsavedChangesGuard';
+import { resolveFormExtension } from '@/extensions/forms';
+import {
+  derivedValuesFor,
+  NO_DERIVED_VALUES,
+  withDerivedPlaceholders,
+  withDerivedValues,
+} from '@/extensions/derivedValues';
+import type { FormExtension, FormOverrides, FormSurface } from '@/extensions/types';
 import type { FormMode } from '@/components/forms/formContext';
 import type { JmapSetError } from '@/types/jmap';
-import type { Field, Fields, Form, FormField, Schema } from '@/types/schema';
+import type { Field, Fields, Form, FormField, Schema, StringFormat } from '@/types/schema';
 
+export const FULL_FORM_PARAM = 'form';
+export const FULL_FORM_VALUE = 'full';
 const CREATE_ID = 'new-0';
-const NOISY_CREATED_KEYS = new Set(['id', 'blobId']);
+const SECRET_FORMATS: ReadonlySet<StringFormat> = new Set(['secret', 'secretText']);
 
 function createDefaults(
   schema: Schema,
@@ -101,11 +118,24 @@ export interface FieldRenderProps {
   onFieldChange: (name: string, value: unknown) => void;
 }
 
-export interface FieldOverrides {
-  hidden?: readonly string[];
-  untitled?: readonly string[];
-  render?: Readonly<Record<string, ComponentType<FieldRenderProps>>>;
-  validate?: (data: FieldValues) => FieldErrors;
+export type FieldOverrides = FormOverrides;
+
+function mergeOverrides(registered: FormOverrides | undefined, given: FormOverrides | undefined): FormOverrides {
+  if (!registered) return given ?? {};
+  if (!given) return registered;
+  const validators = [registered.validate, given.validate].filter((v) => v !== undefined);
+  return {
+    hidden: [...(registered.hidden ?? []), ...(given.hidden ?? [])],
+    hiddenWithout: { ...registered.hiddenWithout, ...given.hiddenWithout },
+    hiddenWhen: { ...registered.hiddenWhen, ...given.hiddenWhen },
+    untitled: [...(registered.untitled ?? []), ...(given.untitled ?? [])],
+    render: { ...registered.render, ...given.render },
+    conflicts: { ...registered.conflicts, ...given.conflicts },
+    validate:
+      validators.length > 0
+        ? (data, t) => Object.assign({}, ...validators.map((validate) => validate(data, t))) as FieldErrors
+        : undefined,
+  };
 }
 
 export interface DynamicFormOptions {
@@ -113,12 +143,19 @@ export interface DynamicFormOptions {
   fieldOverrides?: FieldOverrides;
   createValues?: FieldValues;
   showCreatedValues?: boolean;
+  missingMessage?: string;
 }
 
 export function useDynamicForm(
   viewName: string,
   objectId: string | null,
-  { accountId, fieldOverrides, createValues, showCreatedValues = true }: DynamicFormOptions = {},
+  {
+    accountId,
+    fieldOverrides: givenOverrides,
+    createValues,
+    showCreatedValues = true,
+    missingMessage,
+  }: DynamicFormOptions = {},
 ) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -129,6 +166,12 @@ export function useDynamicForm(
   const mode: FormMode = objectId === null ? 'create' : 'edit';
   const isSingleton = resolved?.object.objectType.type === 'singleton';
   const objectName = resolved?.object.objectName;
+  const surface: FormSurface = isSingleton ? 'singleton' : mode;
+  const [searchParams] = useSearchParams();
+  const registered = resolveFormExtension(viewName, objectName, surface);
+  const extension: FormExtension | null =
+    registered?.skippable && searchParams.get(FULL_FORM_PARAM) === FULL_FORM_VALUE ? null : registered;
+  const fieldOverrides = mergeOverrides(extension?.overrides, givenOverrides);
 
   const [state, dispatch] = useReducer(formReducer, null, () => initialState(schema, resolved, mode, createValues));
   const isDirty = isFormDirty(state);
@@ -145,8 +188,14 @@ export function useDynamicForm(
 
   const objectQuery = useJmapObject(
     objectName,
-    mode === 'create' ? null : isSingleton ? 'singleton' : objectId,
-    schema && resolved ? collectFetchProperties(schema, resolved, viewName) : ['id'],
+    mode === 'create' ? null : objectId,
+    schema && resolved
+      ? [
+          ...collectFetchProperties(schema, resolved, viewName),
+          ...(extension?.fetch ?? []),
+          ...(objectHasRights(schema, resolved.object.objectName) ? [RIGHTS_PROPERTY] : []),
+        ]
+      : ['id'],
     { staleTime: 0, refetchOnMount: 'always', accountId },
   );
   if (objectQuery.data && objectQuery.data !== state.source && !isDirty && resolved) {
@@ -168,8 +217,9 @@ export function useDynamicForm(
 
   const sch = resolved?.resolvedSchema ?? null;
   const variant = sch?.type === 'multiple' ? sch.variants.find((v) => v.name === state.variant) : undefined;
+  const schemaName = !sch ? null : sch.type === 'single' ? sch.schemaName : (variant?.schemaName ?? null);
   const rawFields: Fields | null = !sch ? null : sch.type === 'single' ? sch.fields : (variant?.fields ?? null);
-  const fields = schema ? filterAccessibleFields(rawFields, schema, canGet) : null;
+  const fields = schema ? filterAccessibleFields(rawFields, schema, canGet, schemaName) : null;
 
   let parentForm: Form | null = null;
   let variantForm: Form | null = null;
@@ -184,8 +234,19 @@ export function useDynamicForm(
     }
   }
   const form = sch?.type === 'multiple' ? combineForms(parentForm, variantForm) : variantForm;
-  const hidden = new Set(fieldOverrides?.hidden);
-  const sections = withoutSectionTitles(buildSections(form, fields, mode, hidden), fieldOverrides?.untitled);
+  const hidden = new Set(fieldOverrides.hidden);
+  for (const [name, prefix] of Object.entries(fieldOverrides.hiddenWithout ?? {})) {
+    if (!canGet(prefix)) hidden.add(name);
+  }
+  for (const [name, when] of Object.entries(fieldOverrides.hiddenWhen ?? {})) {
+    if (when(state.data)) hidden.add(name);
+  }
+  const derived = mode === 'create' ? derivedValuesFor(fields) : NO_DERIVED_VALUES;
+  const sections = withDerivedPlaceholders(
+    withoutSectionTitles(buildSections(form, fields, mode, hidden), fieldOverrides.untitled),
+    state.data,
+    derived,
+  );
 
   const loading = mode === 'edit' && objectQuery.fetchStatus !== 'idle' && !objectQuery.isFetchedAfterMount;
   const loadError =
@@ -194,7 +255,7 @@ export function useDynamicForm(
       : objectQuery.isError
         ? errorMessage(objectQuery.error, t('form.failedToLoadData', 'Failed to load data.'))
         : objectQuery.isSuccess && !objectQuery.data
-          ? t('form.objectNotFound', 'Object not found.')
+          ? (missingMessage ?? t('form.objectNotFound', 'Object not found.'))
           : null;
   const loadFailed = mode === 'edit' && loadError !== null && !objectQuery.data;
   const retryLoad = () => void objectQuery.refetch();
@@ -208,6 +269,14 @@ export function useDynamicForm(
     guard.allowNextNavigation();
     navigate(listPath);
   };
+  const goBack = () => {
+    if (hasHistory()) navigate(-1);
+    else navigate(isSingleton ? '/' : listPath);
+  };
+  const cancel = () => {
+    if (isSingleton && !hasHistory()) dispatch({ type: 'revert' });
+    else goBack();
+  };
 
   const applySetError = (error: JmapSetError) => {
     const known = new Set(Object.keys(fields?.properties ?? {}));
@@ -217,14 +286,53 @@ export function useDynamicForm(
       invalidValue: t('form.invalidValue', 'Invalid value.'),
       validation: validationErrorMessage,
       propertyLabel: schema ? (property) => nestedFieldLabel(schema, fields, state.data, property) : undefined,
+      rendersPath:
+        schema && fields
+          ? (path) =>
+              rendersNestedPath(schema, fields, path, {
+                container: schemaName,
+                opaque: new Set(Object.keys(fieldOverrides.render ?? {})),
+              })
+          : undefined,
     });
-    dispatch({ type: 'setErrors', generalError: general, fieldErrors });
+    const conflicts = conflictFieldErrors(error, fieldOverrides.conflicts, t);
+    dispatch({
+      type: 'setErrors',
+      generalError:
+        Object.keys(conflicts).length > 0 ? t('form.correctErrorsBelow', 'Please correct the errors below.') : general,
+      fieldErrors: { ...fieldErrors, ...conflicts },
+    });
   };
 
   const notConfirmed = () =>
     dispatch({ type: 'setErrors', generalError: t('form.notConfirmed', 'The server did not confirm the change.') });
 
-  const setField = (name: string, value: unknown) => dispatch({ type: 'setField', name, value });
+  const setField = (name: string, value: unknown) => {
+    const validate = fieldOverrides.validate;
+    dispatch({ type: 'setField', name, value, resolve: validate ? (data) => validate(data, t) : undefined });
+  };
+
+  const formatMessages: FormatMessages = {
+    localTime: t('form.invalidLocalTime', 'Enter a valid time.'),
+    localDate: t('form.invalidLocalDate', 'Enter a valid date as YYYY-MM-DD.'),
+    emailAddress: t('form.invalidEmail', 'Enter a valid email address.'),
+    pattern: t('form.invalidPattern', 'This value is not in the accepted format.'),
+    reserved: t('form.reservedValue', 'This value is reserved; choose another one.'),
+    widget: (validation) => validation.message(t),
+  };
+
+  const scalarFormatMessages: FormatMessages = { ...formatMessages, widget: () => '' };
+
+  const checkField = (name: string) => {
+    const validate = fieldOverrides.validate;
+    const field = fields?.properties[name];
+    const check = (data: FieldValues) =>
+      validate?.(data, t)[name] ??
+      (schema && field
+        ? validateFormat(data, { properties: { [name]: field } }, schema, scalarFormatMessages)[name] || undefined
+        : undefined);
+    dispatch({ type: 'checkField', name, check });
+  };
 
   const setVariant = (next: string) => {
     if (!schema || !resolved || resolved.resolvedSchema.type !== 'multiple') return;
@@ -245,11 +353,14 @@ export function useDynamicForm(
 
   const save = async () => {
     if (!resolved || saving) return;
+    const data = withDerivedValues(state.data, derived);
+    for (const name of changedKeys(state.data, data)) dispatch({ type: 'setField', name, value: data[name] });
     if (fields) {
       const visibleNames = validatedFieldNames(formFieldNames(parentForm, variantForm), fields, hidden);
+      const nested = { container: schemaName, opaque: new Set(Object.keys(fieldOverrides.render ?? {})) };
       const errors = mergeFieldErrors(
         validateRequired(
-          state.data,
+          data,
           fields,
           mode,
           {
@@ -258,21 +369,10 @@ export function useDynamicForm(
           },
           visibleNames,
           schema ?? undefined,
+          nested,
         ),
-        fieldOverrides?.validate?.(state.data) ?? {},
-        schema
-          ? validateFormat(
-              state.data,
-              fields,
-              schema,
-              {
-                localTime: t('form.invalidLocalTime', 'Enter a valid time.'),
-                localDate: t('form.invalidLocalDate', 'Enter a valid date as YYYY-MM-DD.'),
-                weeklySchedule: t('form.invalidWeeklySchedule', 'Correct the intervals in this schedule.'),
-              },
-              visibleNames,
-            )
-          : {},
+        fieldOverrides.validate?.(data, t) ?? {},
+        schema ? validateFormat(data, fields, schema, formatMessages, visibleNames, schemaName, nested) : {},
       );
       if (Object.keys(errors).length > 0) {
         dispatch({
@@ -283,11 +383,9 @@ export function useDynamicForm(
         return;
       }
     }
-    if (!isOtpAuthValid(state.data)) {
-      dispatch({
-        type: 'setErrors',
-        generalError: t('form.otpCodeRequired', 'Enter your current authenticator code to authorise this change.'),
-      });
+    const formIssue = fields && schema ? formValidationIssue(data, fields, schema, undefined, schemaName) : null;
+    if (formIssue) {
+      dispatch({ type: 'setErrors', generalError: formIssue.message(t) });
       return;
     }
     dispatch({ type: 'setErrors', generalError: null });
@@ -295,7 +393,7 @@ export function useDynamicForm(
     try {
       if (mode === 'create') {
         const { blobs, payload } = collectBlobUploads(
-          buildCreatePayload(state.data, fields, {
+          buildCreatePayload(data, fields, {
             filtersStatic: resolved.list?.filtersStatic,
             variant: resolved.resolvedSchema.type === 'multiple' ? state.variant : undefined,
           }),
@@ -304,12 +402,13 @@ export function useDynamicForm(
         const result = await setMutation.mutateAsync({ create: { [CREATE_ID]: payload }, blobs, accountId });
         const created = result.created?.[CREATE_ID];
         if (created) {
-          const extras: FieldValues = {};
-          for (const [key, value] of Object.entries(created)) {
-            if (!NOISY_CREATED_KEYS.has(key)) extras[key] = value;
-          }
-          if (showCreatedValues && Object.keys(extras).length > 0) {
-            dispatch({ type: 'created', result: { id: String(created.id), values: extras } });
+          const extras = showCreatedValues ? generatedSecrets(created, fields) : {};
+          const id = String(created.id);
+          const links = showCreatedValues
+            ? await createdLinks(resolved.object.objectName, id, extension?.createdLinks, accountId)
+            : {};
+          if (showCreatedValues && (Object.keys(extras).length > 0 || Object.keys(links).length > 0)) {
+            dispatch({ type: 'created', result: { id, values: extras, links } });
           } else {
             toast({ title: t('form.createdSuccess', 'Created successfully'), variant: 'success' });
             dispatch({ type: 'commit' });
@@ -323,13 +422,13 @@ export function useDynamicForm(
         return;
       }
 
-      const patch = buildUpdatePatch(state.original, state.data, fields);
+      const patch = buildUpdatePatch(state.original, data, fields);
       if (Object.keys(patch).length === 0) {
         toast({ title: t('form.noChangesToSave', 'No changes to save'), variant: 'default' });
         return;
       }
       const { blobs, payload } = collectBlobUploads(patch, fields, state.original);
-      const updateId = isSingleton ? 'singleton' : objectId!;
+      const updateId = objectId!;
       const result = await setMutation.mutateAsync({ update: { [updateId]: payload }, blobs, accountId });
       if (result.updated && updateId in result.updated) {
         toast({ title: t('form.savedSuccess', 'Saved successfully'), variant: 'success' });
@@ -392,14 +491,60 @@ export function useDynamicForm(
     variantForm,
     form,
     sections,
+    schemaName,
+    extension,
+    fieldOverrides,
     recordLabel,
     guard,
     setField,
+    checkField,
     setVariant,
     save,
     remove,
     continueAfterCreate,
+    goBack,
+    cancel,
   };
+}
+
+function generatedSecrets(created: Readonly<FieldValues>, fields: Fields | null): FieldValues {
+  const secrets: FieldValues = {};
+  for (const [name, value] of Object.entries(created)) {
+    const type = fields?.properties[name]?.type;
+    if (
+      type?.type === 'string' &&
+      SECRET_FORMATS.has(type.format) &&
+      typeof value === 'string' &&
+      value !== '' &&
+      value !== SECRET_MASK
+    ) {
+      secrets[name] = value;
+    }
+  }
+  return secrets;
+}
+
+async function createdLinks(
+  objectName: string,
+  id: string,
+  properties: readonly string[] | undefined,
+  accountId: string | undefined,
+): Promise<FieldValues> {
+  const links: FieldValues = {};
+  if (!properties?.length) return links;
+  const record = await jmapGetOne(objectName, id, ['id', ...properties], { accountId }).catch(() => null);
+  for (const name of properties) {
+    const value = record?.[name];
+    if (typeof value === 'string' && value !== '') links[name] = value;
+  }
+  return links;
+}
+
+function hasHistory(): boolean {
+  const state: unknown = window.history.state;
+  return (
+    typeof state === 'object' && state !== null && 'idx' in state && typeof state.idx === 'number' && state.idx > 0
+  );
 }
 
 export type DynamicFormModel = ReturnType<typeof useDynamicForm>;

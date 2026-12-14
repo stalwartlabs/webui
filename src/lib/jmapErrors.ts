@@ -69,6 +69,12 @@ export function friendlySetError(err: JmapSetError): string {
 }
 
 export function friendlyMethodError(err: JmapMethodError): string {
+  if (err.type === 'accountNotSupportedByMethod') {
+    return i18n.t(
+      'jmapErrors.accountNotSupportedByMethod',
+      'This account does not share this kind of data with you. Switch back to your own account or pick another page.',
+    );
+  }
   if (err.description) return err.description;
   switch (err.type) {
     case 'forbidden':

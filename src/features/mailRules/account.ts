@@ -4,10 +4,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-import { useAuthStore } from '@/stores/authStore';
-import { resolveAccountId } from '@/services/jmap/client';
 import { MAIL_RULE_OBJECT } from './model';
+import { useResolvedAccountId } from '@/hooks/useAccountId';
 
 export function useRuleAccountId(): string | null {
-  return useAuthStore((s) => resolveAccountId(MAIL_RULE_OBJECT, s));
+  return useResolvedAccountId(MAIL_RULE_OBJECT);
 }

@@ -9,16 +9,38 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldScopeProvider } from '@/components/forms/FormProvider';
-import { PanelContext, useFormContext, useInPanel } from '@/components/forms/formContext';
+import { hasErrorsWithin } from '@/components/forms/formLogic';
+import {
+  DirectoryNoticeContext,
+  PanelContext,
+  useFieldErrors,
+  useFieldScope,
+  useFormContext,
+  useInPanel,
+} from '@/components/forms/formContext';
 import { FieldControl } from '@/components/forms/widgets/FieldControl';
 import { EmbeddedObjectEditor } from '@/components/forms/widgets/EmbeddedObjectWidget';
-import { widgetKey } from '@/extensions/widgets';
+import { resolveWidget, widgetKey } from '@/extensions/widgets';
+import { usePrincipalPickable } from '@/hooks/useDirectorySearch';
+import { isRequiredField } from '@/lib/fieldRules';
 import { FieldValue } from '@/components/values/FieldValue';
 import { buildNewObjectValue } from '@/lib/schemaResolver';
-import { embeddedSummary, isRecord } from '@/lib/embeddedSchema';
+import { embeddedSummary, isRecord, resolveEmbedded } from '@/lib/embeddedSchema';
 import { cn } from '@/lib/utils';
 import type { WidgetProps } from '@/components/forms/widgets/types';
-import type { Field, FieldTypeObject, FieldTypeObjectList } from '@/types/schema';
+import type { Field, FieldTypeObject, FieldTypeObjectList, Schema } from '@/types/schema';
+
+const PRINCIPAL_WIDGET = 'principal';
+
+function requiredPrincipalObject(schema: Schema, objectName: string): string | null {
+  const resolved = resolveEmbedded(schema, objectName, null);
+  if (!resolved?.fields || resolved.variants) return null;
+  for (const field of Object.values(resolved.fields.properties)) {
+    if (field.type.type !== 'objectId' || !isRequiredField(field)) continue;
+    if (resolveWidget(field.type, resolved.schemaName).key.startsWith(PRINCIPAL_WIDGET)) return field.type.objectName;
+  }
+  return null;
+}
 
 export function ObjectListWidget({
   type,
@@ -32,6 +54,8 @@ export function ObjectListWidget({
   const { t } = useTranslation();
   const { schema } = useFormContext();
   const inPanel = useInPanel();
+  const scope = useFieldScope();
+  const nestedErrors = useFieldErrors();
   const baseId = useId();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const itemType: FieldTypeObject = { type: 'object', objectName: type.objectName };
@@ -41,6 +65,9 @@ export function ObjectListWidget({
   const entries = Object.entries(items).sort(([a], [b]) => Number(a) - Number(b));
   const canRemove = type.minItems == null || entries.length > type.minItems;
   const canAdd = type.maxItems == null || entries.length < type.maxItems;
+  const principalObject = requiredPrincipalObject(schema, type.objectName);
+  const principalPickable = usePrincipalPickable(schema, principalObject ?? '');
+  const addBlocked = principalObject !== null && !principalPickable;
 
   const toggle = (key: string) =>
     setCollapsed((prev) => {
@@ -66,7 +93,8 @@ export function ObjectListWidget({
       {entries.map(([key, item], position) => {
         const itemLabel = t('field.itemN', '{{label}} {{n}}', { label: formField.label, n: position + 1 });
         const summary = embeddedSummary(schema, type.objectName, item);
-        const open = !!control['aria-invalid'] || !collapsed.has(key);
+        const open =
+          !!control['aria-invalid'] || hasErrorsWithin(nestedErrors, [...scope.path, key]) || !collapsed.has(key);
         const bodyId = `${baseId}-${key}`;
         return (
           <div
@@ -120,40 +148,57 @@ export function ObjectListWidget({
             </div>
             <div id={bodyId} hidden={!open} className="border-t border-border px-4">
               <PanelContext value={true}>
-                <FieldScopeProvider name={key} readOnly={readOnly}>
-                  {embedded ? (
-                    <EmbeddedObjectEditor
-                      bare
-                      objectName={type.objectName}
-                      control={{ 'aria-label': itemLabel }}
-                      value={item}
-                      onChange={(v) => onChange({ ...items, [key]: v })}
-                      readOnly={readOnly}
-                    />
-                  ) : (
-                    <div className="py-3">
-                      <FieldControl
-                        type={itemType}
-                        field={itemField}
-                        formField={{ name: key, label: itemLabel }}
+                <DirectoryNoticeContext value={addBlocked}>
+                  <FieldScopeProvider name={key} readOnly={readOnly}>
+                    {embedded ? (
+                      <EmbeddedObjectEditor
+                        bare
+                        objectName={type.objectName}
+                        control={{ 'aria-label': itemLabel }}
                         value={item}
                         onChange={(v) => onChange({ ...items, [key]: v })}
                         readOnly={readOnly}
-                        control={{ 'aria-label': itemLabel }}
                       />
-                    </div>
-                  )}
-                </FieldScopeProvider>
+                    ) : (
+                      <div className="py-3">
+                        <FieldControl
+                          type={itemType}
+                          field={itemField}
+                          formField={{ name: key, label: itemLabel }}
+                          value={item}
+                          onChange={(v) => onChange({ ...items, [key]: v })}
+                          readOnly={readOnly}
+                          control={{ 'aria-label': itemLabel }}
+                        />
+                      </div>
+                    )}
+                  </FieldScopeProvider>
+                </DirectoryNoticeContext>
               </PanelContext>
             </div>
           </div>
         );
       })}
       {!readOnly && canAdd && (
-        <Button type="button" variant="secondary" size="sm" onClick={addItem}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={addItem}
+          disabled={addBlocked}
+          aria-describedby={addBlocked ? `${baseId}-blocked` : undefined}
+        >
           <Plus className="h-4 w-4" aria-hidden="true" />
           {t('field.addItem', 'Add item')}
         </Button>
+      )}
+      {!readOnly && addBlocked && (
+        <p id={`${baseId}-blocked`} className="text-xs text-muted-foreground" role="note" data-slot="directory-off">
+          {t(
+            'principal.directoryOff',
+            "Picking other people and rooms needs directory search, which your administrator has turned off. Ask an administrator to enable 'Allow Directory Queries', or to set this up for you.",
+          )}
+        </p>
       )}
     </div>
   );

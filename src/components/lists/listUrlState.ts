@@ -21,6 +21,7 @@ export const FILTER_PARAM_PREFIX = 'f.';
 export const SORT_PARAM = 'sort';
 export const SORT_DIR_PARAM = 'sortDir';
 export const ANCHORS_PARAM = 'after';
+export const VIEW_PARAM = 'view';
 const ANCHOR_SEPARATOR = ',';
 const OP_SUFFIX = 'Op';
 const DEFAULT_OP = 'eq';
@@ -36,6 +37,13 @@ export function normalizeFilters(values: Record<string, string>): Record<string,
     out[key] = value;
   }
   return out;
+}
+
+export function hasTableState(params: URLSearchParams): boolean {
+  for (const key of params.keys()) {
+    if (key.startsWith(FILTER_PARAM_PREFIX) || key === SORT_PARAM || key === ANCHORS_PARAM) return true;
+  }
+  return false;
 }
 
 export function parseListSearch(params: URLSearchParams): ListUrlState {
@@ -63,6 +71,12 @@ export function serializeListSearch(state: ListUrlState): URLSearchParams {
   if (state.anchors.length > 0) {
     params.set(ANCHORS_PARAM, state.anchors.join(ANCHOR_SEPARATOR));
   }
+  return params;
+}
+
+export function withListView(params: URLSearchParams, current: URLSearchParams): URLSearchParams {
+  const view = current.get(VIEW_PARAM);
+  if (view) params.set(VIEW_PARAM, view);
   return params;
 }
 

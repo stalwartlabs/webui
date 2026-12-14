@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -16,9 +16,12 @@ import { useFormContext } from '@/components/forms/formContext';
 import type { WidgetProps } from '@/components/forms/widgets/types';
 import type { FieldTypeBlobId } from '@/types/schema';
 
-export function BlobWidget({ type, value, onChange, readOnly, control }: WidgetProps<FieldTypeBlobId>) {
+interface BlobEditorProps extends WidgetProps<FieldTypeBlobId> {
+  addon?: (text: string) => ReactNode;
+}
+
+function BlobEditor({ value, onChange, readOnly, control, addon }: BlobEditorProps) {
   const { t } = useTranslation();
-  const { recordLabel } = useFormContext();
   const [edited, setEdited] = useState<string | null>(null);
   if (edited !== null && value !== edited) {
     setEdited(null);
@@ -78,7 +81,16 @@ export function BlobWidget({ type, value, onChange, readOnly, control }: WidgetP
           {t('field.contentModified', 'Content modified (will be saved as a new blob)')}
         </p>
       )}
-      {type.format === 'sieve' && <SievepadButton scriptName={recordLabel} source={text} />}
+      {addon?.(text)}
     </div>
   );
+}
+
+export function BlobWidget(props: WidgetProps<FieldTypeBlobId>) {
+  return <BlobEditor {...props} />;
+}
+
+export function SieveBlobWidget(props: WidgetProps<FieldTypeBlobId>) {
+  const { recordLabel } = useFormContext();
+  return <BlobEditor {...props} addon={(text) => <SievepadButton scriptName={recordLabel} source={text} />} />;
 }

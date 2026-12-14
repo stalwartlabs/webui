@@ -24,7 +24,8 @@ const buttonVariants = cva(
         ink: 'text-ink-muted hover:bg-ink-2 hover:text-ink-foreground',
         'ink-danger': 'text-ink-danger hover:bg-ink-danger/12',
         'ghost-danger': 'text-muted-foreground hover:bg-destructive-soft hover:text-destructive',
-        field: 'field-surface rounded-lg font-normal text-foreground focus-visible:ring-0 focus-visible:ring-offset-0',
+        field:
+          'field-surface rounded-lg font-normal text-foreground focus-visible:ring-4 focus-visible:ring-highlight focus-visible:ring-offset-0 focus-visible:inset-ring-[1.5px] focus-visible:inset-ring-ring focus-visible:aria-invalid:inset-ring-destructive',
       },
       size: {
         default: 'h-9 px-4 py-2',

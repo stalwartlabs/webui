@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
+import { recordRights } from '@/lib/recordRights';
+import { itemActionIsReply, itemActionVisible } from '@/extensions/itemActions';
 import { resolveObject } from '@/lib/schemaResolver';
+import type { ItemActionTarget } from '@/extensions/types';
 import type { ObjectAction } from '@/lib/permissions';
 import type { ItemAction, MassAction, Schema } from '@/types/schema';
 import { filteredListSearch } from './listUrlState';
@@ -90,6 +93,31 @@ export function resolveItemActions(
     }
   }
   return trimSeparators(out, (entry) => entry.kind === 'separator');
+}
+
+export function actionTargets(entry: ResolvedItemAction): ItemActionTarget[] {
+  if (entry.kind === 'navigate') return [{ query: entry.objectName }];
+  if (entry.kind === 'separator' || entry.action.type !== 'setProperty') return [];
+  return Object.entries(entry.action.properties).map(([property, value]) => ({ property, value }));
+}
+
+export function visibleItemActions(
+  entries: readonly ResolvedItemAction[],
+  objectName: string,
+  row: Readonly<Record<string, unknown>>,
+): ResolvedItemAction[] {
+  const rights = recordRights(row);
+  const kept = entries.filter((entry) => {
+    const targets = actionTargets(entry);
+    return (
+      (entry.kind !== 'mutation' ||
+        (entry.action.type === 'delete'
+          ? rights.mayDestroy
+          : rights.mayUpdate || (rights.mayReply && itemActionIsReply(objectName, targets)))) &&
+      itemActionVisible(objectName, targets, row)
+    );
+  });
+  return trimSeparators(kept, (entry) => entry.kind === 'separator');
 }
 
 export function itemActionHref(

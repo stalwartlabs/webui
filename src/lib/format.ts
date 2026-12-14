@@ -12,6 +12,7 @@ import {
   localDateToUtcDate,
   parseLocalDate,
   parseLocalTime,
+  type LocalDate,
 } from '@/lib/localDateTime';
 import { WEEKDAYS, type Weekday } from '@/lib/weeklySchedule';
 import { DEFAULT_LOCALE, useAccountStore } from '@/stores/accountStore';
@@ -156,6 +157,47 @@ export function formatDate(value: DateInput, options: Intl.DateTimeFormatOptions
   return dateFormat(options).format(d);
 }
 
+export function formatInZone(value: DateInput, timeZone: string, options: Intl.DateTimeFormatOptions): string {
+  return dateFormat({ ...options, timeZone }).format(new Date(value));
+}
+
+const RANGE_TIME: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
+
+const RANGE_DAY_TIME: Intl.DateTimeFormatOptions = { ...RANGE_TIME, month: 'short', day: 'numeric' };
+const RANGE_DAY: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'numeric', day: 'numeric' };
+
+export function formatTimeRangeInZone(start: DateInput, end: DateInput, timeZone: string): string {
+  const from = new Date(start);
+  const to = new Date(end);
+  const day = dateFormat({ ...RANGE_DAY, timeZone });
+  const options = day.format(from) === day.format(to) ? RANGE_TIME : RANGE_DAY_TIME;
+  return dateFormat({ ...options, timeZone }).formatRange(from, to);
+}
+
+export function formatLocalTimeRange(startMinutes: number, endMinutes: number): string {
+  const at = (minutes: number) => minutes * 60_000;
+  return dateFormat({ ...RANGE_TIME, timeZone: 'UTC' }).formatRange(at(startMinutes), at(endMinutes));
+}
+
+const DURATION_PARTS: readonly [Intl.NumberFormatOptions['unit'], number][] = [
+  ['day', 86_400_000],
+  ['hour', 3_600_000],
+  ['minute', 60_000],
+  ['second', 1_000],
+];
+
+export function formatDurationUnits(ms: number): string {
+  let rest = Math.max(0, Math.round(ms / 1_000) * 1_000);
+  const parts: string[] = [];
+  for (const [unit, size] of DURATION_PARTS) {
+    const amount = Math.floor(rest / size);
+    rest %= size;
+    if (amount > 0) parts.push(numberFormat({ style: 'unit', unit, unitDisplay: 'narrow' }).format(amount));
+  }
+  if (parts.length === 0) parts.push(numberFormat({ style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(0));
+  return formatList(parts, 'unit', 'narrow');
+}
+
 export function formatTime(value: DateInput, options: { seconds?: boolean; milliseconds?: boolean } = {}): string {
   const d = toDate(value);
   if (!d) return String(value);
@@ -185,6 +227,10 @@ export function formatLocalDate(value: unknown, options: Intl.DateTimeFormatOpti
 
 const FIRST_MONDAY_OF_EPOCH = 5;
 const ZERO_OFFSET = /^GMT([+-]00:?00)?$/;
+
+export function formatLocalDateRange(start: LocalDate, end: LocalDate, options: Intl.DateTimeFormatOptions): string {
+  return dateFormat({ ...options, timeZone: 'UTC' }).formatRange(localDateToUtcDate(start), localDateToUtcDate(end));
+}
 
 export function formatWeekday(day: Weekday, weekday: 'narrow' | 'short' | 'long' = 'long'): string {
   const offset = WEEKDAYS.indexOf(day);
@@ -238,12 +284,13 @@ const listFormats = new Map<string, Intl.ListFormat>();
 export function formatList(
   items: readonly string[],
   type: 'conjunction' | 'disjunction' | 'unit' = 'conjunction',
+  style: Intl.ListFormatStyle = 'long',
 ): string {
   const locale = getFormatLocale();
-  const key = `${locale}|${type}`;
+  const key = `${locale}|${type}|${style}`;
   let fmt = listFormats.get(key);
   if (!fmt) {
-    fmt = new Intl.ListFormat(locale, { style: 'long', type });
+    fmt = new Intl.ListFormat(locale, { style, type });
     listFormats.set(key, fmt);
   }
   return fmt.format(items);

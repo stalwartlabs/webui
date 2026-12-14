@@ -15,6 +15,7 @@ import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { HelpTooltip } from '@/components/common/HelpTooltip';
 import { usePermissionCheckers } from '@/hooks/usePermissions';
+import { enumVariantFilter } from '@/extensions/enums';
 import { getEnum } from '@/lib/schemaResolver';
 import { useFormContext } from '@/components/forms/formContext';
 import { RemovablePill } from '@/components/forms/widgets/RemovablePill';
@@ -36,7 +37,8 @@ function useEnumVariants(enumName: string): readonly EnumVariant[] {
   const { schema } = useFormContext();
   const { hasPermission } = usePermissionCheckers();
   const variants = getEnum(schema, enumName);
-  return enumName === 'Permission' ? variants.filter((v) => hasPermission(v.name)) : variants;
+  const filter = enumVariantFilter(enumName);
+  return filter ? variants.filter((v) => filter.keep(v, { hasPermission })) : variants;
 }
 
 export function EnumWidget({ type, value, onChange, readOnly, control }: WidgetProps<FieldTypeEnum>) {

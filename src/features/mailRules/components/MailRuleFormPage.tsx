@@ -33,16 +33,9 @@ const FIELD_OVERRIDES: FieldOverrides = {
     [ABSORBED_FIELD]: Omitted,
     [RULE_ANCHOR]: RuleBuilderRow,
   },
+  validate: (data, t): FieldErrors =>
+    needsAction(parseActions(data.actions)) ? { [RULE_ANCHOR]: actionRequiredMessage(t) } : {},
 };
-
-function useFieldOverrides(): FieldOverrides {
-  const { t } = useTranslation();
-  return {
-    ...FIELD_OVERRIDES,
-    validate: (data): FieldErrors =>
-      needsAction(parseActions(data.actions)) ? { [RULE_ANCHOR]: actionRequiredMessage(t) } : {},
-  };
-}
 
 const VIEW_RENDERERS: ViewRenderers = {
   [ABSORBED_FIELD]: Omitted,
@@ -83,11 +76,10 @@ function CreateRuleForm({
 
 export function MailRuleFormPage({ viewName, objectId }: PageProps) {
   const accountId = useRuleAccountId();
-  const fieldOverrides = useFieldOverrides();
   if (!accountId) return null;
   if (objectId === 'new')
-    return <CreateRuleForm viewName={viewName} accountId={accountId} fieldOverrides={fieldOverrides} />;
-  return <DynamicForm viewName={viewName} objectId={objectId} accountId={accountId} fieldOverrides={fieldOverrides} />;
+    return <CreateRuleForm viewName={viewName} accountId={accountId} fieldOverrides={FIELD_OVERRIDES} />;
+  return <DynamicForm viewName={viewName} objectId={objectId} accountId={accountId} fieldOverrides={FIELD_OVERRIDES} />;
 }
 
 export function MailRuleViewPage({ viewName, objectId }: PageProps) {

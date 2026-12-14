@@ -8,7 +8,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useEnclosingSchema, useFormContext, useInPanel } from '@/components/forms/formContext';
+import { useFormContext, useInPanel } from '@/components/forms/formContext';
 import { LocalTimeInput } from '@/components/forms/widgets/LocalTimeInput';
 import { WeekChart } from '@/components/values/WeeklyScheduleValue';
 import { formatSlot, localeWeekdayOrder } from '@/lib/scheduleFormat';
@@ -23,7 +23,6 @@ import {
   nextSlotKey,
   parseSlot,
   presetsFor,
-  scheduleRules,
   slotEntries,
   slotIssue,
   slotsValue,
@@ -209,8 +208,8 @@ export function WeeklyScheduleEditor({
             data-slot="schedule-slot"
             className={cn('space-y-2 rounded-xl p-3', inPanel ? 'bg-card shadow-tile' : 'bg-muted')}
           >
-            <div className="flex items-start gap-2 sm:items-center">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-start gap-2 sm:items-center">
+              <div className="flex min-w-0 flex-1 basis-[13.5rem] flex-wrap items-center gap-x-4 gap-y-2">
                 <DayToggles
                   days={slot.days}
                   order={order}
@@ -249,7 +248,7 @@ export function WeeklyScheduleEditor({
                   type="button"
                   variant="ghost-danger"
                   size="icon-sm"
-                  className="mt-0.5 shrink-0 sm:mt-0"
+                  className="ml-auto mt-0.5 shrink-0 sm:mt-0"
                   onClick={() => removeSlot(key)}
                   disabled={!canRemove}
                   aria-label={t('schedule.remove', 'Remove {{slot}}', { slot: slotLabel })}
@@ -276,8 +275,13 @@ export function WeeklyScheduleEditor({
   );
 }
 
-export function WeeklyScheduleWidget({ type, value, onChange, readOnly }: WidgetProps<FieldTypeObjectList>) {
-  const rules = scheduleRules(useEnclosingSchema());
+function ScheduleWidget({
+  type,
+  value,
+  onChange,
+  readOnly,
+  rules,
+}: WidgetProps<FieldTypeObjectList> & { rules: ScheduleRules }) {
   return (
     <WeeklyScheduleEditor
       value={value}
@@ -288,4 +292,12 @@ export function WeeklyScheduleWidget({ type, value, onChange, readOnly }: Widget
       maxItems={type.maxItems}
     />
   );
+}
+
+export function WeeklyScheduleWidget(props: WidgetProps<FieldTypeObjectList>) {
+  return <ScheduleWidget {...props} rules="sameDay" />;
+}
+
+export function OvernightScheduleWidget(props: WidgetProps<FieldTypeObjectList>) {
+  return <ScheduleWidget {...props} rules="overnight" />;
 }

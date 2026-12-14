@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/stores/authStore';
@@ -36,6 +36,32 @@ import { Button } from '@/components/ui/button';
 const BootstrapWizard = lazy(() =>
   import('@/components/bootstrap/BootstrapWizard').then((m) => ({ default: m.BootstrapWizard })),
 );
+
+function SessionAlert({ title, detail, children }: { title: string; detail: string; children?: ReactNode }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const logout = useAuthStore((s) => s.logout);
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <div role="alert" className="max-w-xl px-4 text-center">
+        <h1 className="page-title text-destructive">{title}</h1>
+        <p className="mt-2 text-muted-foreground">{detail}</p>
+        <div className="mt-4 flex justify-center gap-2">
+          {children}
+          <Button
+            variant="outline"
+            onClick={() => {
+              logout();
+              navigate('/login');
+            }}
+          >
+            {t('logout', 'Logout')}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminPanel() {
   const { t } = useTranslation();
@@ -88,11 +114,11 @@ export default function AdminPanel() {
 
   useDocumentTitle(pageTitle);
 
-  const isBootstrapMode = useMemo(() => {
-    if (!schema) return false;
-    if (!canViewBootstrap) return false;
-    return visibleLayouts(schema, canGet, hasPerm).length === 0;
-  }, [schema, canViewBootstrap, canGet, hasPerm]);
+  const hasNoVisiblePages = useMemo(
+    () => schema !== null && visibleLayouts(schema, canGet, hasPerm).length === 0,
+    [schema, canGet, hasPerm],
+  );
+  const isBootstrapMode = hasNoVisiblePages && canViewBootstrap;
 
   useEffect(() => {
     if (!init.isSuccess || !schema) return;
@@ -165,15 +191,11 @@ export default function AdminPanel() {
 
   if (init.isError) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div role="alert" className="text-center">
-          <h1 className="page-title text-destructive">{t('errors.loadSchemaFailed')}</h1>
-          <p className="mt-2 text-muted-foreground">{errorMessage(init.error)}</p>
-          <Button className="mt-4" onClick={() => void init.refetch()} disabled={init.isFetching}>
-            {t('common.retry', 'Retry')}
-          </Button>
-        </div>
-      </div>
+      <SessionAlert title={t('errors.loadSchemaFailed')} detail={errorMessage(init.error)}>
+        <Button onClick={() => void init.refetch()} disabled={init.isFetching}>
+          {t('common.retry', 'Retry')}
+        </Button>
+      </SessionAlert>
     );
   }
 
@@ -186,6 +208,18 @@ export default function AdminPanel() {
           <BootstrapWizard />
         </Suspense>
       </ErrorBoundary>
+    );
+  }
+
+  if (hasNoVisiblePages) {
+    return (
+      <SessionAlert
+        title={t('errors.noAccessiblePages', 'You do not have access to any page of the admin panel.')}
+        detail={t(
+          'errors.noAccessiblePagesDetail',
+          'This session grants none of the permissions the panel pages need. If you signed in through OAuth, check the scopes the application requests.',
+        )}
+      />
     );
   }
 

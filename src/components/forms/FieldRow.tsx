@@ -14,8 +14,15 @@ import { FieldValue } from '@/components/values/FieldValue';
 import { FieldScopeProvider } from '@/components/forms/FormProvider';
 import { FieldControl } from '@/components/forms/widgets/FieldControl';
 import { resolveWidget } from '@/extensions/widgets';
-import { fieldIds, isEnterpriseLockedIn, useFieldScope, useFormContext } from '@/components/forms/formContext';
-import { requiredMarker } from '@/components/forms/formLogic';
+import {
+  fieldIds,
+  isEnterpriseLockedIn,
+  useEnclosingSchema,
+  useFieldErrors,
+  useFieldScope,
+  useFormContext,
+} from '@/components/forms/formContext';
+import { fieldPath, requiredMarker } from '@/components/forms/formLogic';
 import { resolveObject } from '@/lib/schemaResolver';
 import { cn } from '@/lib/utils';
 import type { ControlProps } from '@/components/forms/widgets/types';
@@ -30,6 +37,7 @@ export interface FieldRowProps {
   onChange: (value: unknown) => void;
   error?: string;
   readOnly?: boolean;
+  onBlur?: () => void;
 }
 
 interface FieldLabelProps {
@@ -69,20 +77,32 @@ export function FieldLabel({ id, htmlFor, label, marker, locked }: FieldLabelPro
 export function FieldError({ id, error }: { id: string; error?: string }) {
   if (!error) return null;
   return (
-    <p id={id} className="text-xs font-medium text-destructive">
+    <p id={id} data-slot="field-error" className="text-xs font-medium text-destructive">
       {error}
     </p>
   );
 }
 
-export function FieldRow({ field, formField, value, onChange, error, readOnly: forceReadOnly = false }: FieldRowProps) {
+export function FieldRow({
+  field,
+  formField,
+  value,
+  onChange,
+  error: givenError,
+  readOnly: forceReadOnly = false,
+  onBlur,
+}: FieldRowProps) {
   const ctx = useFormContext();
   const scope = useFieldScope();
+  const container = useEnclosingSchema();
+  const nestedErrors = useFieldErrors();
   if (field.enterprise && ctx.hideEnterprise) return null;
 
   const ft = field.type;
-  const ids = fieldIds(ctx.idPrefix, [...scope.path, formField.name]);
+  const path = [...scope.path, formField.name];
+  const ids = fieldIds(ctx.idPrefix, path);
   const topLevel = scope.path.length === 0;
+  const error = givenError ?? (topLevel ? undefined : nestedErrors[fieldPath(path)]);
   const referencesLocked =
     ft.type === 'objectId' && ctx.isCommunity && !!resolveObject(ctx.schema, ft.objectName)?.enterprise;
   const locked = isEnterpriseLockedIn(ctx, field.enterprise);
@@ -93,7 +113,7 @@ export function FieldRow({ field, formField, value, onChange, error, readOnly: f
     referencesLocked ||
     field.update === 'serverSet' ||
     (topLevel && ctx.mode === 'edit' && field.update === 'immutable');
-  const { traits, RowAddon } = resolveWidget(ft);
+  const { traits, RowAddon } = resolveWidget(ft, container);
   const asValue = readOnly && traits.readOnlyAsValue;
   const marker = requiredMarker(field, readOnly);
   const describedBy =
@@ -124,7 +144,7 @@ export function FieldRow({ field, formField, value, onChange, error, readOnly: f
 
   if (traits.labelMode === 'none') {
     return (
-      <div data-slot="field-row" className="space-y-1.5 py-4">
+      <div data-slot="field-row" className="space-y-1.5 py-4" onBlur={onBlur}>
         {body}
         {RowAddon && <RowAddon {...widgetProps} />}
         <FieldError id={ids.errorId} error={error} />
@@ -136,6 +156,7 @@ export function FieldRow({ field, formField, value, onChange, error, readOnly: f
   return (
     <div
       data-slot="field-row"
+      onBlur={onBlur}
       className={cn(
         'py-4',
         layout === 'side' ? 'field-grid' : 'grid gap-x-8 gap-y-2',

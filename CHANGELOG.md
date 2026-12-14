@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [2.3.0] - 2026-12-14
+
+### Added
+- Booking pages:
+    - Booking profile and schedules under calendar settings, and a booking page editor for every page kind: hosts, availability, questions, notifications and video meetings.
+    - Page templates assigned to accounts, and co-host invitations with Accept and Decline.
+    - Bookings agenda and table with approve, reschedule, reassign and cancel, overlap and "time not offered" warnings, and a "Join as host" link.
+    - New bookings from the panel pick from the page's offered times.
+    - Calendar delegates manage the owner's pages and bookings through the account switcher.
+- Meeting polls: create and edit polls, follow responses, remind participants and choose the final time. Poll Settings defaults prefill new polls.
+- Video providers under settings, with secrets shown only to administrators.
+- Branding forms warn when an SVG logo contains text, which emails cannot display.
+
+### Changed
+- Forms show the Save bar only once something has changed.
+- The video provider picker requires the `sysVideoProviderGet` permission (server 1.3.0).
+
+### Fixed
+- Date and select field buttons keep their border and focus outline.
+- Sign-in:
+    - A session whose token endpoint can no longer be reached returns to the login page instead of failing on every Retry, and the configuration error screen offers Logout.
+    - A session that can open no page (for example an OAuth token without scopes) shows an error with Logout instead of loading forever.
+
 ## [2.2.0] - 2026-12-07
 
 ### Added

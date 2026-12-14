@@ -86,6 +86,7 @@ function SegmentedVariants({ id, labelledBy, ariaLabel, variants, value, onChang
             type="button"
             role="radio"
             aria-checked={checked}
+            title={v.explanation}
             tabIndex={checked || (!hasChecked && i === 0) ? 0 : -1}
             disabled={readOnly}
             onClick={() => {
@@ -113,7 +114,7 @@ function DropdownVariants({ id, labelledBy, ariaLabel, variants, value, onChange
       </SelectTrigger>
       <SelectContent>
         {variants.map((v) => (
-          <SelectItem key={v.name} value={v.name}>
+          <SelectItem key={v.name} value={v.name} title={v.explanation}>
             {v.label}
           </SelectItem>
         ))}

@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-import type { Schema } from '@/types/schema';
-import { resolveObject } from '@/lib/schemaResolver';
+import type { ObjectAction, Schema } from '@/types/schema';
+import { resolveObject, type ResolvedObject } from '@/lib/schemaResolver';
 
-export type ObjectAction = 'Get' | 'Query' | 'Create' | 'Update' | 'Destroy';
+export type { ObjectAction };
 
 const OBJECT_ACTIONS: readonly ObjectAction[] = ['Get', 'Query', 'Create', 'Update', 'Destroy'];
 
@@ -53,6 +53,38 @@ export function createPermissionCheckers(
 
 const personalOnlyCache = new WeakMap<Schema, ReadonlySet<string>>();
 
+export const ACCOUNT_CAPABILITY_OBJECTS: Readonly<Record<string, string>> = {
+  Mailbox: 'urn:ietf:params:jmap:mail',
+  SieveScript: 'urn:ietf:params:jmap:sieve',
+  VacationResponse: 'urn:ietf:params:jmap:vacationresponse',
+  AddressBook: 'urn:ietf:params:jmap:contacts',
+  Calendar: 'urn:ietf:params:jmap:calendars',
+};
+
+const sharedAccountCache = new WeakMap<readonly string[], WeakMap<Schema, ReadonlySet<string>>>();
+
+export function sharedAccountDeniedPermissions(
+  schema: Schema,
+  capabilities: readonly string[] | undefined,
+): ReadonlySet<string> {
+  if (!capabilities) return personalOnlyPermissions(schema);
+  let bySchema = sharedAccountCache.get(capabilities);
+  if (!bySchema) {
+    bySchema = new WeakMap();
+    sharedAccountCache.set(capabilities, bySchema);
+  }
+  const cached = bySchema.get(schema);
+  if (cached) return cached;
+  const denied = new Set(personalOnlyPermissions(schema));
+  for (const [objectName, capability] of Object.entries(ACCOUNT_CAPABILITY_OBJECTS)) {
+    if (capabilities.includes(capability)) continue;
+    const prefix = resolveObject(schema, objectName)?.permissionPrefix;
+    if (prefix) for (const action of OBJECT_ACTIONS) denied.add(`${prefix}${action}`);
+  }
+  bySchema.set(schema, denied);
+  return denied;
+}
+
 export function personalOnlyPermissions(schema: Schema): ReadonlySet<string> {
   let denied = personalOnlyCache.get(schema);
   if (!denied) {
@@ -81,6 +113,11 @@ function definedPermissions(schema: Schema): ReadonlySet<string> {
 export function isCreateOnly(schema: Schema, permissionPrefix: string): boolean {
   const defined = definedPermissions(schema);
   return defined.has(`${permissionPrefix}Create`) && !defined.has(`${permissionPrefix}Get`);
+}
+
+export function navigationAction(schema: Schema, resolved: ResolvedObject): ObjectAction {
+  const flagged = resolved.objectType.type === 'object' ? resolved.objectType.navigate : undefined;
+  return flagged ?? (isCreateOnly(schema, resolved.permissionPrefix) ? 'Create' : 'Get');
 }
 
 export function canAccessView(

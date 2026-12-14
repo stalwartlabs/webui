@@ -19,6 +19,7 @@ export interface FormContextValue {
   recordLabel: string;
   baseline: unknown;
   tenantId: string | null;
+  accountId: string | null;
 }
 
 export interface FieldScope {
@@ -32,11 +33,28 @@ export const FieldScopeContext = createContext<FieldScope>({ path: [], readOnly:
 
 export const PanelContext = createContext(false);
 
+export const DirectoryNoticeContext = createContext(false);
+
 export const EnclosingSchemaContext = createContext<string | null>(null);
 
 export const EnclosingValueContext = createContext<Readonly<Record<string, unknown>> | null>(null);
 
 export const PlaceholderContext = createContext<Readonly<Record<string, string>>>({});
+
+export const FormValuesContext = createContext<Readonly<Record<string, unknown>> | null>(null);
+
+export const FieldErrorsContext = createContext<Readonly<Record<string, string>>>({});
+
+export interface DateTimeZone {
+  zone: string;
+  label: string;
+}
+
+export const DateTimeZoneContext = createContext<DateTimeZone | null>(null);
+
+export function useDateTimeZone(): DateTimeZone | null {
+  return useContext(DateTimeZoneContext);
+}
 
 export function useFormContext(): FormContextValue {
   const ctx = useContext(FormContext);
@@ -58,6 +76,14 @@ export function useEnclosingSchema(): string | null {
 
 export function useEnclosingValue(): Readonly<Record<string, unknown>> | null {
   return useContext(EnclosingValueContext);
+}
+
+export function useFormValues(): Readonly<Record<string, unknown>> | null {
+  return useContext(FormValuesContext);
+}
+
+export function useFieldErrors(): Readonly<Record<string, string>> {
+  return useContext(FieldErrorsContext);
 }
 
 export function usePlaceholders(): Readonly<Record<string, string>> {

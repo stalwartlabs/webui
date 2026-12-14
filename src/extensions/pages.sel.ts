@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-SEL
  */
 
-import { lazyPage } from '@/extensions/lazyPage';
+import { lazyPage } from '@/extensions/lazy';
 import type { PageGate, PageOverride } from '@/extensions/types';
 
 const DashboardPage = lazyPage(

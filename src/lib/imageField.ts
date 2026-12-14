@@ -28,7 +28,9 @@ export type ImageIssue =
   | { code: 'badUrl' }
   | { code: 'unreadable' };
 
-export const IMAGE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+const SVG_TYPE = 'image/svg+xml';
+
+export const IMAGE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp', SVG_TYPE];
 
 const ICON_RULES: ImageRules = {
   accept: ['image/png'],
@@ -36,6 +38,14 @@ const ICON_RULES: ImageRules = {
   minSize: 128,
   backgrounds: ['light'],
   maxBytes: 64 * 1024,
+};
+
+const AVATAR_RULES: ImageRules = {
+  accept: IMAGE_TYPES,
+  square: true,
+  minSize: null,
+  backgrounds: ['light'],
+  maxBytes: 48 * 1024,
 };
 
 const LOGO_MAX_BYTES = 256 * 1024;
@@ -52,6 +62,7 @@ const DATA_HEADER = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?((?:;[a-z0-9-]+=[^;,]*)*
 
 export function imageRules(fieldName: string): ImageRules {
   if (fieldName === 'icon') return ICON_RULES;
+  if (fieldName === 'avatar') return AVATAR_RULES;
   const backgrounds: readonly ImageBackground[] = fieldName.endsWith('Dark')
     ? ['dark']
     : fieldName === 'logo'
@@ -96,6 +107,33 @@ function decodedLength(payload: string): number {
   }
 }
 
+const SVG_ROOT = /<(?:[A-Za-z_][\w.-]*:)?svg[\s/>]/;
+const SVG_TEXT = /<(?:[A-Za-z_][\w.-]*:)?text[\s/>]/;
+const XML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
+
+function decodeBase64(payload: string): string | null {
+  try {
+    return atob(payload.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, ''));
+  } catch {
+    return null;
+  }
+}
+
+export function svgHasText(value: string): boolean {
+  let payload = value.trim();
+  if (/^data:/i.test(payload)) {
+    const comma = payload.indexOf(',');
+    const header = comma < 0 ? null : DATA_HEADER.exec(payload.slice(0, comma + 1));
+    const type = header?.[1]?.toLowerCase();
+    if (!header?.[3] || (type && type !== SVG_TYPE)) return false;
+    payload = payload.slice(comma + 1);
+  } else if (/^https?:\/\//i.test(payload)) {
+    return false;
+  }
+  const svg = decodeBase64(payload)?.replace(XML_COMMENT, '');
+  return svg !== undefined && SVG_ROOT.test(svg) && SVG_TEXT.test(svg);
+}
+
 export function isImageUrl(value: string): boolean {
   if (!/^https:\/\//i.test(value)) return false;
   try {
@@ -138,8 +176,8 @@ export function encodedLengthIssue(
   return { code: 'tooLarge', bytes, maxBytes };
 }
 
-export function dimensionIssue(rules: ImageRules, width: number, height: number): ImageIssue | null {
-  if (!rules.square && rules.minSize == null) return null;
+export function dimensionIssue(rules: ImageRules, mimeType: string, width: number, height: number): ImageIssue | null {
+  if (mimeType === SVG_TYPE || (!rules.square && rules.minSize == null)) return null;
   if (width <= 0 || height <= 0) return { code: 'unreadable' };
   if (rules.square && width !== height) return { code: 'notSquare', width, height };
   if (rules.minSize != null && Math.min(width, height) < rules.minSize) {

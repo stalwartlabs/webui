@@ -11,24 +11,56 @@ import { useResetOnChange } from '@/hooks/useBufferedValue';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { bytesToHuman, humanToBytes, msToHuman, humanToMs, SIZE_UNITS, DURATION_UNITS } from '@/lib/durationFormat';
+import {
+  bytesToHuman,
+  emptyDurationUnit,
+  humanToBytes,
+  msToHuman,
+  humanToMs,
+  SIZE_UNITS,
+  DURATION_UNITS,
+} from '@/lib/durationFormat';
 import { BufferedNumberInput } from '@/components/forms/widgets/BufferedInputs';
 import { useDurationUnitLabel } from '@/components/forms/widgets/useDurationUnitLabel';
+import { isOutOfRange, numberBounds, rangeMessage } from '@/lib/numberRange';
+import { formatNumber } from '@/lib/format';
 import type { WidgetProps } from '@/components/forms/widgets/types';
 import type { FieldTypeNumber } from '@/types/schema';
 
-export function NumberWidget({ type, value, onChange, readOnly, control }: WidgetProps<FieldTypeNumber>) {
+function RangeHint({ type, value, error, format }: RangeHintProps) {
+  const { t } = useTranslation();
+  if (error || !isOutOfRange(value, type)) return null;
   return (
-    <BufferedNumberInput
-      {...control}
-      value={typeof value === 'number' ? value : null}
-      format={type.format}
-      min={type.min}
-      max={type.max}
-      nullable={type.nullable}
-      disabled={readOnly}
-      onCommit={(v) => onChange(v)}
-    />
+    <p data-slot="field-error" className="mt-1.5 text-xs font-medium text-destructive">
+      {rangeMessage(t, numberBounds(type), format)}
+    </p>
+  );
+}
+
+interface RangeHintProps {
+  type: FieldTypeNumber;
+  value: unknown;
+  error?: string;
+  format?: (value: number) => string;
+}
+
+export function NumberWidget({ type, value, onChange, readOnly, control, error }: WidgetProps<FieldTypeNumber>) {
+  const outOfRange = !error && isOutOfRange(value, type);
+  return (
+    <>
+      <BufferedNumberInput
+        {...control}
+        aria-invalid={control['aria-invalid'] ?? (outOfRange || undefined)}
+        value={typeof value === 'number' ? value : null}
+        format={type.format}
+        min={type.min}
+        max={type.max}
+        nullable={type.nullable}
+        disabled={readOnly}
+        onCommit={(v) => onChange(v)}
+      />
+      <RangeHint type={type} value={value} error={error} />
+    </>
   );
 }
 
@@ -67,6 +99,7 @@ function UnitNumberWidget({
   onChange,
   readOnly,
   control,
+  error,
   conversion,
 }: WidgetProps<FieldTypeNumber> & { conversion: UnitConversion }) {
   const { t } = useTranslation();
@@ -74,13 +107,14 @@ function UnitNumberWidget({
   const isDuration = conversion === DURATION_CONVERSION;
   const unitLabel = (u: string) => (isDuration ? durationLabel(u) : u);
   const isNull = value == null;
+  const emptyUnit = (unit: string) => (isDuration && value == null ? emptyDurationUnit(type.unit) : unit);
   const initial = conversion.toHuman(typeof value === 'number' ? value : 0);
-  const [unit, setUnit] = useState(initial.unit);
+  const [unit, setUnit] = useState(emptyUnit(initial.unit));
   const [localStr, setLocalStr] = useState<string>(isNull ? '' : String(initial.value));
 
   useResetOnChange(value, () => {
     const h = conversion.toHuman(typeof value === 'number' ? value : 0);
-    setUnit(h.unit);
+    setUnit(emptyUnit(h.unit));
     setLocalStr(value == null ? '' : String(h.value));
   });
 
@@ -95,57 +129,67 @@ function UnitNumberWidget({
     if (next !== value) onChange(next);
   };
 
+  const formatBound = (raw: number) => {
+    const human = conversion.toHuman(raw);
+    return `${formatNumber(human.value)} ${unitLabel(human.unit)}`;
+  };
+  const outOfRange = !error && isOutOfRange(value, type);
+
   return (
-    <div className="flex items-center gap-2">
-      <Input
-        {...control}
-        type="number"
-        value={localStr}
-        placeholder={type.nullable ? t('field.notSet', 'Not set') : '0'}
-        onChange={(e) => setLocalStr(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit();
-        }}
-        disabled={readOnly}
-        min={0}
-        step={1}
-        className="flex-1"
-      />
-      <Select
-        value={unit}
-        disabled={readOnly}
-        onValueChange={(u) => {
-          setUnit(u);
-          if (localStr !== '') {
-            const n = parseFloat(localStr);
-            if (!Number.isNaN(n)) onChange(conversion.fromHuman(n, u));
-          }
-        }}
-      >
-        <SelectTrigger className={conversion.triggerClass} aria-label={t('field.unit', 'Unit')}>
-          <SelectValue>{unitLabel(unit)}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {conversion.units.map((u) => (
-            <SelectItem key={u} value={u}>
-              {unitLabel(u)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {type.nullable && !isNull && !readOnly && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9 shrink-0"
-          onClick={() => onChange(null)}
-          aria-label={t('common.clear', 'Clear')}
+    <>
+      <div className="flex items-center gap-2">
+        <Input
+          {...control}
+          aria-invalid={control['aria-invalid'] ?? (outOfRange || undefined)}
+          type="number"
+          value={localStr}
+          placeholder={type.nullable ? t('field.notSet', 'Not set') : '0'}
+          onChange={(e) => setLocalStr(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit();
+          }}
+          disabled={readOnly}
+          min={0}
+          step={1}
+          className="flex-1"
+        />
+        <Select
+          value={unit}
+          disabled={readOnly}
+          onValueChange={(u) => {
+            setUnit(u);
+            if (localStr !== '') {
+              const n = parseFloat(localStr);
+              if (!Number.isNaN(n)) onChange(conversion.fromHuman(n, u));
+            }
+          }}
         >
-          <X aria-hidden="true" />
-        </Button>
-      )}
-    </div>
+          <SelectTrigger className={conversion.triggerClass} aria-label={t('field.unit', 'Unit')}>
+            <SelectValue>{unitLabel(unit)}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {conversion.units.map((u) => (
+              <SelectItem key={u} value={u}>
+                {unitLabel(u)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {type.nullable && !isNull && !readOnly && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0"
+            onClick={() => onChange(null)}
+            aria-label={t('common.clear', 'Clear')}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+      <RangeHint type={type} value={value} error={error} format={formatBound} />
+    </>
   );
 }

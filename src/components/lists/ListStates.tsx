@@ -37,10 +37,12 @@ export function ListTableMessage({ colSpan, children }: { colSpan: number; child
 export function ListError({
   message,
   onRetry,
+  retryLabel,
   onDismiss,
 }: {
   message: string;
   onRetry?: () => void;
+  retryLabel?: string;
   onDismiss?: () => void;
 }) {
   const { t } = useTranslation();
@@ -58,7 +60,7 @@ export function ListError({
             className="h-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
             onClick={onRetry}
           >
-            {t('common.retry', 'Retry')}
+            {retryLabel ?? t('common.retry', 'Retry')}
           </Button>
         )}
         {onDismiss && (

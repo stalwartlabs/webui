@@ -5,9 +5,10 @@
  */
 
 import { resolveWidget } from '@/extensions/widgets';
+import { useEnclosingSchema } from '@/components/forms/formContext';
 import type { WidgetProps } from '@/components/forms/widgets/types';
 
 export function FieldControl(props: WidgetProps) {
-  const { Edit } = resolveWidget(props.type);
+  const { Edit } = resolveWidget(props.type, useEnclosingSchema());
   return <Edit {...props} />;
 }

@@ -25,7 +25,7 @@ interface ObjectPickerProps {
 
 export function ObjectPicker({ schema, objectName, label, value, onChange, onClear, placeholder }: ObjectPickerProps) {
   const { t } = useTranslation();
-  const list = useObjectOptions(objectName, schema);
+  const list = useObjectOptions(objectName, schema, null, null, true, 'filter');
   const fromList = list.options.find((o) => o.id === value)?.label;
   const { label: cheapLabel, loading: labelLoading } = useDisplayName(
     objectName,

@@ -49,6 +49,11 @@ export function resolveObject(schema: Schema, viewName: string): ResolvedObject 
   };
 }
 
+export function objectTraits(schema: Schema | null | undefined, viewOrObjectName: string): ObjectTypeObject | null {
+  const resolved = schema ? resolveObject(schema, viewOrObjectName) : null;
+  return resolved?.objectType.type === 'object' ? resolved.objectType : null;
+}
+
 export interface ResolvedSingleSchema {
   type: 'single';
   schemaName: string;
@@ -355,6 +360,15 @@ export function getEnumVariant(
   name: string,
 ): EnumVariant | undefined {
   return schema?.enums[enumName]?.find((v) => v.name === name);
+}
+
+export function stringMaxLength(
+  schema: Schema | null | undefined,
+  schemaName: string,
+  property: string,
+): number | undefined {
+  const type = schema?.fields[schemaName]?.properties[property]?.type;
+  return type?.type === 'string' ? type.maxLength : undefined;
 }
 
 export function mapEntryValueType(

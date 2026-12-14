@@ -194,6 +194,11 @@ export function BrandPreviewPanel({ data, onClose }: { data: unknown; onClose: (
   return (
     <section
       aria-label={t('brand.preview', 'Preview')}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        onClose();
+      }}
       className="pointer-events-auto w-[28rem] max-w-full overflow-y-auto overscroll-contain rounded-3xl bg-card shadow-pop ring-1 ring-border"
     >
       <div className="flex items-center gap-2 border-b border-border py-2.5 pl-5 pr-2.5">

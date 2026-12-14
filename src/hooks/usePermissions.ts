@@ -6,11 +6,11 @@
 
 import { useAccountStore, selectIsCommunity } from '@/stores/accountStore';
 import { useSchemaStore } from '@/stores/schemaStore';
-import { selectActiveAccountIsPersonal, useAuthStore } from '@/stores/authStore';
+import { selectActiveAccount, useAuthStore } from '@/stores/authStore';
 import {
   canAccessView,
   createPermissionCheckers,
-  personalOnlyPermissions,
+  sharedAccountDeniedPermissions,
   type ObjectAction,
   type PermissionCheckers,
 } from '@/lib/permissions';
@@ -18,8 +18,12 @@ import {
 export function usePermissionCheckers(): PermissionCheckers {
   const permissions = useAccountStore((s) => s.permissions);
   const schema = useSchemaStore((s) => s.schema);
-  const personal = useAuthStore(selectActiveAccountIsPersonal);
-  return createPermissionCheckers(permissions, personal || !schema ? undefined : personalOnlyPermissions(schema));
+  const active = useAuthStore(selectActiveAccount);
+  const shared = active !== null && !active.isPersonal;
+  return createPermissionCheckers(
+    permissions,
+    shared && schema ? sharedAccountDeniedPermissions(schema, active.capabilities) : undefined,
+  );
 }
 
 export function useHasObjectPermission(permissionPrefix: string | null | undefined, action: ObjectAction): boolean {

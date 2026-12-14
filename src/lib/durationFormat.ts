@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
+import type { DurationUnitHint } from '@/types/schema';
+
 export const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 
 const SIZE_FACTORS: Record<string, number> = {
@@ -37,6 +39,19 @@ export function humanToBytes(value: number, unit: string): number {
 }
 
 export const DURATION_UNITS = ['ms', 's', 'min', 'h', 'd'] as const;
+
+const HINTED_UNITS: Readonly<Record<DurationUnitHint, string>> = {
+  seconds: 's',
+  minutes: 'min',
+  hours: 'h',
+  days: 'd',
+};
+
+export const EMPTY_DURATION_UNIT = 'min';
+
+export function emptyDurationUnit(hint: DurationUnitHint | undefined): string {
+  return hint && Object.hasOwn(HINTED_UNITS, hint) ? HINTED_UNITS[hint] : EMPTY_DURATION_UNIT;
+}
 
 const DURATION_FACTORS: Record<string, number> = {
   ms: 1,

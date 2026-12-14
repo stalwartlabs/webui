@@ -101,12 +101,16 @@ function canonicalIpNetwork(value: string): string | null {
   return bits === maxPrefix ? canonical : `${canonical}/${bits}`;
 }
 
+export function isEmailAddress(value: string): boolean {
+  return EMAIL.test(value);
+}
+
 export function isValidStringValue(type: ScalarTypeString, value: string): boolean {
   if (type.minLength != null && value.length < type.minLength) return false;
   if (type.maxLength != null && value.length > type.maxLength) return false;
   switch (type.format) {
     case 'emailAddress':
-      return EMAIL.test(value);
+      return isEmailAddress(value);
     case 'ipAddress':
       return canonicalIp(value) !== null;
     case 'ipNetwork':

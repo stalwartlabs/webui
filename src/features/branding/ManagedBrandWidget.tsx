@@ -19,7 +19,7 @@ export function ManagedBrandWidget({ type, value, onChange, readOnly, control }:
         onChange={onChange}
         readOnly={readOnly}
       />
-      <BrandPreview data={value} />
+      <BrandPreview draft={value} />
     </>
   );
 }

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-import { lazyPage } from '@/extensions/lazyPage';
+import { lazyPage } from '@/extensions/lazy';
 // SPDX-SnippetBegin
 // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
@@ -61,6 +61,22 @@ export const PAGES: readonly PageOverride[] = [
     ),
   },
   {
+    match: { object: 'x:Poll' },
+    modes: ['create'],
+    component: lazyPage(
+      () => import('@/features/polls/PollCreatePage'),
+      (m) => m.PollCreatePage,
+    ),
+  },
+  {
+    match: { object: 'x:BookingProfile' },
+    modes: ['singleton'],
+    component: lazyPage(
+      () => import('@/features/booking/profile/BookingProfilePage'),
+      (m) => m.BookingProfilePage,
+    ),
+  },
+  {
     match: { object: 'x:BlockedSender' },
     modes: ['list', 'create', 'edit', 'detail'],
     component: lazyPage(
@@ -74,22 +90,6 @@ export const PAGES: readonly PageOverride[] = [
     component: lazyPage(
       () => import('@/features/mailRules/components/SenderListPage'),
       (m) => m.SenderListPage,
-    ),
-  },
-  {
-    match: { object: 'x:Branding' },
-    modes: ['singleton'],
-    component: lazyPage(
-      () => import('@/features/branding/BrandingPage'),
-      (m) => m.BrandingPage,
-    ),
-  },
-  {
-    match: { object: 'VacationResponse' },
-    modes: ['singleton'],
-    component: lazyPage(
-      () => import('@/features/vacation/VacationResponsePage'),
-      (m) => m.VacationResponsePage,
     ),
   },
   // SPDX-SnippetBegin

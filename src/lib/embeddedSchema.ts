@@ -5,11 +5,12 @@
  */
 
 import { SECRET_MASK } from '@/lib/jmapUtils';
-import type { Field, FieldType, Fields, Form, FormField, Schema, StringFormat } from '@/types/schema';
+import type { Field, FieldType, Fields, Form, FormField, ObjectVariant, Schema, StringFormat } from '@/types/schema';
 
 export interface EmbeddedVariant {
   name: string;
   label: string;
+  explanation?: string;
   schemaName?: string;
 }
 
@@ -139,11 +140,15 @@ export function isEditableEntry(field: Field): boolean {
   return field.update !== 'serverSet';
 }
 
-export function variantLabel(schema: Schema, objectName: string, typeName: unknown): string | undefined {
+function findVariant(schema: Schema, objectName: string, typeName: unknown): ObjectVariant | undefined {
   if (typeof typeName !== 'string') return undefined;
   const entry = schema.schemas[objectName];
   if (entry?.type !== 'multiple') return undefined;
-  return entry.variants.find((v) => v.name === typeName)?.label;
+  return entry.variants.find((v) => v.name === typeName);
+}
+
+export function variantLabel(schema: Schema, objectName: string, typeName: unknown): string | undefined {
+  return findVariant(schema, objectName, typeName)?.label;
 }
 
 export function isEmptyValue(value: unknown): boolean {
@@ -177,20 +182,22 @@ function isSummarisable(type: FieldType): boolean {
 
 export interface EmbeddedSummary {
   variantLabel?: string;
-  summary?: { name: string; value: unknown; type: FieldType | null };
+  variantExplanation?: string;
+  summary?: { name: string; value: unknown; type: FieldType | null; label?: string };
 }
 
 export function embeddedSummary(schema: Schema, objectName: string, value: unknown): EmbeddedSummary {
   if (!isRecord(value)) return {};
   const resolved = resolveEmbedded(schema, objectName, value);
-  const result: EmbeddedSummary = { variantLabel: variantLabel(schema, objectName, value['@type']) };
+  const variant = findVariant(schema, objectName, value['@type']);
+  const result: EmbeddedSummary = { variantLabel: variant?.label, variantExplanation: variant?.explanation };
 
   const candidates: NonNullable<EmbeddedSummary['summary']>[] = [];
   for (const formField of resolved?.form?.sections.flatMap((s) => s.fields) ?? []) {
     if (formField.name === '@type') continue;
     const field = resolved?.fields?.properties[formField.name];
     if (field && isSummarisable(field.type) && !isEmptyValue(value[formField.name])) {
-      candidates.push({ name: formField.name, value: value[formField.name], type: field.type });
+      candidates.push({ name: formField.name, value: value[formField.name], type: field.type, label: formField.label });
     }
   }
   const pick = candidates.find((c) => c.type?.type !== 'number') ?? candidates[0];

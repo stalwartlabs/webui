@@ -103,6 +103,8 @@ function ruleHint(t: TFunction, rules: ImageRules, maxBytes: number | null): str
   const parts = [types];
   if (rules.square && rules.minSize != null) {
     parts.push(t('image.squareMin', 'square, at least {{min}} × {{min}}', { min: formatNumber(rules.minSize) }));
+  } else if (rules.square) {
+    parts.push(t('image.square', 'square'));
   }
   if (maxBytes != null) {
     parts.push(t('image.upTo', 'up to {{size}}', { size: formatSize(maxBytes, { compact: true }) }));
@@ -153,7 +155,7 @@ export function ImageWidget({ type, formField, value, onChange, readOnly, contro
         setIssue({ code: 'unreadable' });
         return;
       }
-      const sizeIssue = dimensionIssue(rules, size.width, size.height);
+      const sizeIssue = dimensionIssue(rules, file.type, size.width, size.height);
       if (sizeIssue) {
         setIssue(sizeIssue);
         return;
@@ -197,7 +199,8 @@ export function ImageWidget({ type, formField, value, onChange, readOnly, contro
   const meta = (() => {
     if (!source) return null;
     if (current && 'failed' in current) return t('image.loadFailed', 'The image could not be loaded.');
-    const dims = current ? `${formatNumber(current.width)} × ${formatNumber(current.height)}` : null;
+    const dims =
+      current && current.width > 0 ? `${formatNumber(current.width)} × ${formatNumber(current.height)}` : null;
     if (source.kind === 'data') {
       return [mimeLabel(source.mimeType), dims, formatSize(source.bytes, { compact: true })]
         .filter(Boolean)
@@ -293,7 +296,7 @@ export function ImageWidget({ type, formField, value, onChange, readOnly, contro
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-muted-foreground shadow-tile">
               <ImageIcon className="h-5 w-5" aria-hidden="true" />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-40">
               <p className="text-[13.5px] font-semibold">{t('image.drop', 'Drop an image here')}</p>
               <p className="text-xs text-muted-foreground">{hint}</p>
             </div>

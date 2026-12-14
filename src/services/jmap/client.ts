@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-import { useAuthStore, type AuthState } from '@/stores/authStore';
+import { resolveObject } from '@/lib/schemaResolver';
+import { BOOKING_ACCOUNT_OBJECTS } from '@/features/booking/accountObjects';
+import { useSchemaStore } from '@/stores/schemaStore';
+import { managementAccountId, useAuthStore, type AuthState } from '@/stores/authStore';
 import type { Edition } from '@/stores/accountStore';
 import { apiFetchJson } from '@/services/api';
 import { JmapMethodError, JmapProtocolError } from '@/services/errors';
@@ -63,15 +66,33 @@ export interface BlobUpload {
   type?: string;
 }
 
-export type AccountSelection = Pick<AuthState, 'accounts' | 'primaryAccountId' | 'activeAccountId'>;
+export type AccountSelection = Pick<AuthState, 'accounts' | 'primaryAccountId' | 'activeAccountId'> &
+  Partial<Pick<AuthState, 'bookingAccountId'>>;
+
+function isBookingAccountObject(objectType: string): boolean {
+  const schema = useSchemaStore.getState().schema;
+  const objectName = schema ? (resolveObject(schema, objectType)?.objectName ?? objectType) : objectType;
+  return BOOKING_ACCOUNT_OBJECTS.has(objectName);
+}
+
+export function chosenCalendarAccount(objectType: string, selection: AccountSelection): string | null {
+  const { accounts, bookingAccountId } = selection;
+  return bookingAccountId && Object.hasOwn(accounts, bookingAccountId) && isBookingAccountObject(objectType)
+    ? bookingAccountId
+    : null;
+}
 
 export function resolveAccountId(objectType: string, selection: AccountSelection): string | null {
-  const { accounts, primaryAccountId, activeAccountId } = selection;
-  if (!objectType.startsWith('x:')) return activeAccountId;
-  if (activeAccountId && Object.hasOwn(accounts, activeAccountId) && accounts[activeAccountId].hasManagement) {
-    return activeAccountId;
-  }
-  return primaryAccountId;
+  if (!objectType.startsWith('x:')) return selection.activeAccountId;
+  return chosenCalendarAccount(objectType, selection) ?? managementAccountId(selection);
+}
+
+export function fallbackAccountName(objectType: string, selection: AccountSelection): string | null {
+  const { accounts, activeAccountId } = selection;
+  if (chosenCalendarAccount(objectType, selection)) return null;
+  const used = resolveAccountId(objectType, selection);
+  if (!used || !activeAccountId || used === activeAccountId || !Object.hasOwn(accounts, used)) return null;
+  return accounts[used].name;
 }
 
 export function getAccountId(objectType: string): string {
@@ -319,7 +340,10 @@ export async function fetchBlobText(blobId: string, options: JmapCallOptions = {
 }
 
 export interface JmapSession {
-  accounts: Record<string, { name: string; isPersonal: boolean; accountCapabilities?: Record<string, unknown> }>;
+  accounts: Record<
+    string,
+    { name: string; isPersonal: boolean; isReadOnly?: boolean; accountCapabilities?: Record<string, unknown> }
+  >;
   primaryAccounts: Record<string, string>;
   apiUrl?: string;
   capabilities?: Record<string, Record<string, unknown>>;

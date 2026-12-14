@@ -17,6 +17,7 @@ import {
   updatedOutcome,
   type SetOutcome,
 } from '@/lib/jmapErrors';
+import type { JmapSetError } from '@/types/jmap';
 import type { ItemAction } from '@/types/schema';
 import type { RunnableMassAction } from './MassActionBar';
 
@@ -33,7 +34,12 @@ export interface ListActions {
   error: string | null;
   pending: boolean;
   clearError: () => void;
-  runItemAction: (action: MutationItemAction, id: string) => Promise<boolean>;
+  runItemAction: (
+    action: MutationItemAction,
+    id: string,
+    outcome?: (updated: Readonly<Record<string, unknown>> | null) => string,
+    notice?: (failure: JmapSetError) => string | null,
+  ) => Promise<boolean>;
   runMassAction: (action: RunnableMassAction, target: MassActionTarget) => Promise<boolean>;
 }
 
@@ -49,7 +55,12 @@ export function useListActions(objectName: string | undefined): ListActions {
   const setMutation = useJmapSet(objectName);
   const bulkMutation = useJmapBulkSet(objectName);
 
-  const runItemAction = async (action: MutationItemAction, id: string): Promise<boolean> => {
+  const runItemAction = async (
+    action: MutationItemAction,
+    id: string,
+    outcome?: (updated: Readonly<Record<string, unknown>> | null) => string,
+    notice?: (failure: JmapSetError) => string | null,
+  ): Promise<boolean> => {
     setError(null);
     try {
       if (action.type === 'delete') {
@@ -66,13 +77,28 @@ export function useListActions(objectName: string | undefined): ListActions {
         reportOutcome(outcome, 'delete');
         return true;
       }
-      const outcome = updatedOutcome(await setMutation.mutateAsync({ update: { [id]: action.properties } }));
-      const failure = outcome.failed[id];
+      const response = await setMutation.mutateAsync({ update: { [id]: action.properties } });
+      const result = updatedOutcome(response);
+      const failure = result.failed[id];
+      const info = failure ? notice?.(failure) : null;
+      if (info) {
+        toast({ title: info, variant: 'destructive' });
+        return true;
+      }
       if (failure) {
-        setError(friendlySetError(failure));
+        setError(
+          t('list.actionFailed', '{{action}} failed: {{reason}}', {
+            action: action.label,
+            reason: friendlySetError(failure),
+          }),
+        );
         return false;
       }
-      reportOutcome(outcome, 'update');
+      if (outcome && result.succeeded.includes(id)) {
+        toast({ title: outcome(response.updated?.[id] ?? null), variant: 'success' });
+        return true;
+      }
+      reportOutcome(result, 'update');
       return true;
     } catch (err) {
       setError(errorMessage(err));

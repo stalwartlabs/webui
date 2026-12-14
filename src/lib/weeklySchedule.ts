@@ -15,12 +15,6 @@ export type Weekday = (typeof WEEKDAYS)[number];
 
 export type ScheduleRules = 'sameDay' | 'overnight';
 
-const OVERNIGHT_CONTAINERS: ReadonlySet<string> = new Set(['x:MailRuleSchedule']);
-
-export function scheduleRules(container: string | null | undefined): ScheduleRules {
-  return container != null && OVERNIGHT_CONTAINERS.has(container) ? 'overnight' : 'sameDay';
-}
-
 export interface Slot {
   days: Weekday[];
   start: number | null;

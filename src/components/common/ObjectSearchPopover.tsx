@@ -28,6 +28,7 @@ export interface ObjectSearchPopoverProps {
   label: string;
   control?: ControlProps;
   placeholder?: string;
+  noOptionsMessage?: string;
 }
 
 export function ObjectFieldFrame({
@@ -71,6 +72,7 @@ export function ObjectSearchPopover({
   label,
   control,
   placeholder,
+  noOptionsMessage,
 }: ObjectSearchPopoverProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -150,7 +152,11 @@ export function ObjectSearchPopover({
                 </Button>
               </div>
             )}
-            {!loading && !error && <CommandEmpty>{t('common.noResultsDot', 'No results.')}</CommandEmpty>}
+            {!loading && !error && (
+              <CommandEmpty>
+                {options.length === 0 && noOptionsMessage ? noOptionsMessage : t('common.noResultsDot', 'No results.')}
+              </CommandEmpty>
+            )}
             <CommandGroup>
               {options.map((opt) => (
                 <CommandItem

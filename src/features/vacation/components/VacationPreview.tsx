@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FormSectionCard } from '@/components/forms/FormSections';
 import { htmlToText, previewDocument, vacationPreview } from '../model';
-import type { FieldValues } from '@/components/forms/formLogic';
+import type { ObjectPanelProps } from '@/extensions/types';
 
 function TextBody({ text, note }: { text: string; note?: string }) {
   return (
@@ -19,7 +19,7 @@ function TextBody({ text, note }: { text: string; note?: string }) {
   );
 }
 
-export function VacationPreview({ data }: { data: FieldValues }) {
+export function VacationPreview({ draft: data }: Pick<ObjectPanelProps, 'draft'>) {
   const { t } = useTranslation();
   const preview = vacationPreview(data);
   const derivedNote = t(

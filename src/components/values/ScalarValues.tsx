@@ -7,6 +7,8 @@
 import { useTranslation } from 'react-i18next';
 import { Check, Loader2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { CopyButton } from '@/components/common/CopyButton';
+import { isWebUrl } from '@/lib/webUrl';
 import { useDisplayName } from '@/data/objectOptions';
 import { formatDuration, formatNumber, formatSize } from '@/lib/format';
 import { getEnumVariant } from '@/lib/schemaResolver';
@@ -35,6 +37,21 @@ export function StringValue({
   const str = typeof value === 'string' ? value : typeof value === 'object' ? JSON.stringify(value) : String(value);
   if (format === 'secret' || format === 'secretText') {
     return <span className="text-sm text-muted-foreground">{SECRET_MASK}</span>;
+  }
+  if (format === 'uri' && isWebUrl(str)) {
+    return (
+      <span className="inline-flex min-w-0 max-w-xs items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <a
+          href={str}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="truncate text-sm text-brand-text hover:underline"
+        >
+          {str}
+        </a>
+        <CopyButton value={str} label={str} size="icon-sm" />
+      </span>
+    );
   }
   if (format === 'color') {
     return (
@@ -88,8 +105,9 @@ export function EnumValue({ schema, enumName, value }: { schema: Schema; enumNam
   return (
     <Badge
       variant="secondary"
-      className={cn('h-6', variant.color && 'text-primary-foreground')}
+      className={cn('h-auto min-h-6 max-w-56 rounded-xl leading-tight', variant.color && 'text-primary-foreground')}
       style={variant.color ? { backgroundColor: variant.color } : undefined}
+      title={variant.explanation || undefined}
     >
       {variant.label}
     </Badge>

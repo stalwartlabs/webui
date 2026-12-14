@@ -32,7 +32,9 @@ export function parseSession(session: JmapSession): SessionInfo {
     accounts[accountId] = {
       name: info.name,
       isPersonal: info.isPersonal,
+      isReadOnly: info.isReadOnly === true,
       hasManagement: !!info.accountCapabilities && Object.hasOwn(info.accountCapabilities, MANAGEMENT_CAPABILITY),
+      capabilities: Object.keys(info.accountCapabilities ?? {}),
     };
   }
   const primaryAccounts = session.primaryAccounts ?? {};

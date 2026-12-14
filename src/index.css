@@ -61,11 +61,12 @@
   --destructive: #c2410c;
   --destructive-hover: #a8380a;
   --destructive-soft: #fde8dc;
+  --destructive-text: #ae3a0b;
   --destructive-foreground: #ffffff;
 
-  --success: #2f7d4f;
+  --success: #2b7549;
   --success-soft: #e1f0e4;
-  --warning: #a16207;
+  --warning: #975c06;
   --warning-soft: #fbefd2;
   --info: #2563a8;
   --info-soft: #e1ebf6;
@@ -127,7 +128,7 @@
   --ink-2: #1b1b1e;
   --ink-foreground: #f2f2f3;
   --ink-muted: #ababb1;
-  --ink-edge: rgb(255 255 255 / 0.07);
+  --ink-edge: rgb(255 255 255 / 0.16);
   --ink-accent: #ff8199;
   --ink-danger: #ff9d78;
   --ink-success: #6fcf97;
@@ -136,6 +137,7 @@
   --destructive: #e0602f;
   --destructive-hover: #ea7246;
   --destructive-soft: #3a2119;
+  --destructive-text: #ea7246;
   --destructive-foreground: #ffffff;
 
   --success: #6fcf97;
@@ -207,6 +209,7 @@
   --color-destructive: var(--destructive);
   --color-destructive-hover: var(--destructive-hover);
   --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-text: var(--destructive-text);
   --color-destructive-foreground: var(--destructive-foreground);
 
   --color-success: var(--success);
@@ -258,6 +261,8 @@
 
   html {
     color-scheme: light;
+    scroll-padding-top: 6rem;
+    scroll-padding-bottom: 6rem;
   }
 
   html.dark {

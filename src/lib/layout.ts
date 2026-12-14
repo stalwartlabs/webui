@@ -6,7 +6,7 @@
 
 import type { Layout, LayoutSubItem, Schema } from '@/types/schema';
 import { resolveObject } from '@/lib/schemaResolver';
-import { isCommunityEdition, isCreateOnly } from '@/lib/permissions';
+import { isCommunityEdition, navigationAction } from '@/lib/permissions';
 import { CUSTOM_COMPONENT_PREFIX, matchRoutePage } from '@/extensions/pages';
 
 export type CanGet = (permissionPrefix: string) => boolean;
@@ -41,8 +41,9 @@ export function isLinkVisible(schema: Schema, viewName: string, canGet: CanGet, 
   if (special !== null) return special.visible;
   const resolved = resolveObject(schema, viewName);
   if (resolved === null) return false;
-  if (isCreateOnly(schema, resolved.permissionPrefix)) return hasPerm?.(`${resolved.permissionPrefix}Create`) ?? false;
-  return canGet(resolved.permissionPrefix);
+  const action = navigationAction(schema, resolved);
+  if (action === 'Get') return canGet(resolved.permissionPrefix);
+  return hasPerm?.(`${resolved.permissionPrefix}${action}`) ?? false;
 }
 
 export function isLinkEnterprise(schema: Schema, viewName: string): boolean {

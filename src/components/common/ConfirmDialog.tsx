@@ -26,6 +26,7 @@ export interface ConfirmDialogProps {
   children?: ReactNode;
   confirmLabel?: ReactNode;
   cancelLabel?: ReactNode;
+  cancelVariant?: 'outline' | 'ghost';
   variant?: 'default' | 'destructive';
   onConfirm: () => unknown;
   onCancel?: () => void;
@@ -43,6 +44,7 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   cancelLabel,
+  cancelVariant,
   variant = 'default',
   onConfirm,
   onCancel,
@@ -95,7 +97,9 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>{cancelLabel ?? t('common.cancel', 'Cancel')}</AlertDialogCancel>
+          <AlertDialogCancel variant={cancelVariant} disabled={pending}>
+            {cancelLabel ?? t('common.cancel', 'Cancel')}
+          </AlertDialogCancel>
           <Button
             type="button"
             variant={variant === 'destructive' ? 'destructive' : 'default'}

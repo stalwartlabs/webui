@@ -7,7 +7,7 @@
 import { buildJmapFilter } from '@/lib/listFilter';
 import type { ListPageParams } from '@/data/keys';
 import type { ResolvedSchema } from '@/lib/schemaResolver';
-import type { Field, List } from '@/types/schema';
+import type { Field, Form, List } from '@/types/schema';
 import type { ListSort, ListUrlState } from './listUrlState';
 
 export const LIST_PAGE_SIZE = 25;
@@ -51,9 +51,12 @@ export function buildListPageParams(
   objectName: string,
   pageSize = LIST_PAGE_SIZE,
   labelProperty?: string,
+  extraProperties: readonly string[] = [],
 ): ListPageParams {
   const properties = ['id', ...list.columns.map((c) => c.name)];
-  if (labelProperty && !properties.includes(labelProperty)) properties.push(labelProperty);
+  for (const property of labelProperty ? [labelProperty, ...extraProperties] : extraProperties) {
+    if (!properties.includes(property)) properties.push(property);
+  }
   const params: ListPageParams = {
     filter: buildListFilter(state.filters, list, objectName),
     sort: buildListSort(effectiveSort(state.sort, list)),
@@ -113,4 +116,23 @@ export function pageRange(
     hasPrev: anchors > 0,
     hasNext: total !== null ? start + count < total : count >= pageSize,
   };
+}
+
+export interface SortOption {
+  field: string;
+  label: string;
+}
+
+export function sortOptions(
+  sortable: readonly string[],
+  columns: readonly { name: string; label: string }[],
+  form: Form | null | undefined,
+): SortOption[] {
+  const formLabels = new Map(
+    (form?.sections ?? []).flatMap((section) => section.fields.map((field) => [field.name, field.label] as const)),
+  );
+  return sortable.map((field) => ({
+    field,
+    label: columns.find((column) => column.name === field)?.label ?? formLabels.get(field) ?? field,
+  }));
 }

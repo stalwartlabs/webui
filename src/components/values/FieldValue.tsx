@@ -44,6 +44,10 @@ export interface FieldValueProps {
   className?: string;
 }
 
+function hasSeconds(value: string | number): boolean {
+  return new Date(value).getTime() % 60_000 !== 0;
+}
+
 export function FieldValue({ schema, type, value, variant = 'full', className }: FieldValueProps) {
   const content = renderValue(schema, type as FieldType, value, variant);
   return className ? <span className={className}>{content}</span> : content;
@@ -62,7 +66,7 @@ function renderValue(schema: Schema, type: FieldType, value: unknown, variant: V
       return (
         <span className="text-sm">
           {typeof value === 'string' || typeof value === 'number'
-            ? formatDateTime(value, variant === 'compact' ? 'medium' : 'short')
+            ? formatDateTime(value, variant === 'compact' && hasSeconds(value) ? 'medium' : 'short')
             : String(value)}
         </span>
       );
@@ -219,17 +223,23 @@ function ObjectListValue({
 
 function SummaryText({
   schema,
-  summary: { variantLabel: typeLabel, summary },
+  summary: { variantLabel, variantExplanation, summary },
 }: {
   schema: Schema;
   summary: EmbeddedSummary;
 }) {
+  const { t } = useTranslation();
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
-      {typeLabel && (
-        <Badge variant="secondary" className="text-xs">
-          {typeLabel}
+      {variantLabel && (
+        <Badge variant="secondary" className="text-xs" title={variantExplanation}>
+          {variantLabel}
         </Badge>
+      )}
+      {summary?.label && summary.type?.type === 'number' && (
+        <span className="truncate text-muted-foreground" data-slot="summary-label">
+          {t('field.summaryLabel', '{{label}}:', { label: summary.label })}
+        </span>
       )}
       {summary &&
         (summary.type ? (
