@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [2.3.1] - 2026-12-16
+
+### Fixed
+- Branding: the sign-in preview is titled "Sign in" like the real sign-in page instead of using the display name.
+- Forms: Save sends the value still being typed in a field that keeps focus, which was dropped with "No changes to save" when the click did not move focus (for example on touch devices).
+
 ## [2.3.0] - 2026-12-14
 
 ### Added

@@ -4,7 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Check, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -230,6 +231,8 @@ export function DynamicForm({
   const sectionId = (key: string) => `${sectionPrefix}-section-${key.replace(/[^A-Za-z0-9_-]/g, '_')}`;
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const fieldsRef = useRef<HTMLDivElement>(null);
+  const saveRef = useRef(model.save);
   const jumpRef = useRef<string | null>(null);
   const { fieldErrors, errorsId } = state;
   const storedOpen = useFormSectionStore((s) => s.open);
@@ -276,6 +279,16 @@ export function DynamicForm({
     section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     section?.focus({ preventScroll: true });
   });
+
+  useLayoutEffect(() => {
+    saveRef.current = model.save;
+  });
+
+  const save = () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && fieldsRef.current?.contains(active)) flushSync(() => active.blur());
+    void saveRef.current();
+  };
 
   if (!schema || !resolved) return <Loading label={t('form.loadingSchema', 'Loading schema...')} />;
   if (loading) return <Loading label={t('form.loadingData', 'Loading data...')} />;
@@ -374,6 +387,7 @@ export function DynamicForm({
           />
         )}
         <div
+          ref={fieldsRef}
           className="space-y-3.5"
           onInput={(e) => {
             if (!pendingInput && e.target instanceof Node && e.currentTarget.contains(e.target)) setPendingInput(true);
@@ -463,7 +477,7 @@ export function DynamicForm({
               type="button"
               size="sm"
               className="shadow-none"
-              onClick={() => void model.save()}
+              onClick={save}
               disabled={saving || (!isCreate && !hasChanges)}
             >
               {saving ? (

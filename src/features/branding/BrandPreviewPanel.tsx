@@ -98,7 +98,6 @@ function Footer({
 
 function SignInStage({ model, scheme }: { model: BrandPreviewModel; scheme: BrandScheme }) {
   const { t } = useTranslation();
-  const name = model.displayName ?? 'Stalwart';
   return (
     <div className="rounded-2xl px-4 pb-3 pt-5" style={stageStyle(model, scheme)} data-slot="brand-preview-signin">
       <div
@@ -108,7 +107,7 @@ function SignInStage({ model, scheme }: { model: BrandPreviewModel; scheme: Bran
         <div className="flex justify-center">
           <BrandMark model={model} scheme={scheme} />
         </div>
-        <p className="mt-3 text-[15px] font-bold">{t('brand.previewSignIn', 'Sign in to {{name}}', { name })}</p>
+        <p className="mt-3 text-[15px] font-bold">{t('brand.previewSignIn', 'Sign in')}</p>
         <p className="text-[11.5px] text-[var(--stage-muted)]">
           {t('brand.previewCredentials', 'Enter your credentials to continue')}
         </p>

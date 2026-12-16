@@ -1202,7 +1202,7 @@
   "brand": {
     "preview": "Preview",
     "poweredBy": "Powered by Stalwart",
-    "previewSignIn": "Sign in to {{name}}",
+    "previewSignIn": "Sign in",
     "previewCredentials": "Enter your credentials to continue",
     "previewSignInButton": "Sign in",
     "previewInvite": "Invitation: Quarterly review",
