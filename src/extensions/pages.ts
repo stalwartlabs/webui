@@ -1,12 +1,12 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
 import { lazyPage } from '@/extensions/lazy';
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 import { SEL_PAGES } from '@/extensions/pages.sel';
 // SPDX-SnippetEnd
@@ -93,7 +93,7 @@ export const PAGES: readonly PageOverride[] = [
     ),
   },
   // SPDX-SnippetBegin
-  // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+  // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
   // SPDX-License-Identifier: LicenseRef-SEL
   ...SEL_PAGES,
   // SPDX-SnippetEnd

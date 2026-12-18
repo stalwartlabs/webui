@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -45,7 +45,7 @@ export function pathMatchesView(pathname: string, sectionName: string, viewName:
   const base = viewPath(sectionName, viewName);
   if (pathname === base || pathname.startsWith(`${base}/`)) return true;
   // SPDX-SnippetBegin
-  // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+  // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
   // SPDX-License-Identifier: LicenseRef-SEL
   if (viewName === 'CustomComponent/Dashboard' && pathname.startsWith(`/${sectionName}/Dashboard/`)) return true;
   // SPDX-SnippetEnd
