@@ -96,10 +96,10 @@ export function FormSections({
                     key={formField.name}
                     field={field}
                     formField={formField}
-                    value={data[formField.name]}
+                    value={Object.hasOwn(data, formField.name) ? data[formField.name] : undefined}
                     onChange={(v) => onFieldChange(formField.name, v)}
                     onBlur={onFieldBlur && (() => onFieldBlur(formField.name))}
-                    error={errors[formField.name]}
+                    error={Object.hasOwn(errors, formField.name) ? errors[formField.name] : undefined}
                   />
                 );
               })}
