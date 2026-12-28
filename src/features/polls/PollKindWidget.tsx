@@ -6,7 +6,7 @@
 
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Calendar, CalendarFallback } from '@/components/forms/widgets/DateTimeWidget';
+import { CalendarFallback, ZonedCalendar } from '@/components/forms/widgets/DateTimeWidget';
 import { EmbeddedObjectEditor } from '@/components/forms/widgets/EmbeddedObjectWidget';
 import { isRecord } from '@/lib/embeddedSchema';
 import { formatDurationUnits, formatList, formatLocalDate, formatLocalTime, formatNumber } from '@/lib/format';
@@ -122,7 +122,8 @@ function GridWindowEditor({ grid, onChange, readOnly }: GridWindowEditorProps) {
     <div className="grid gap-4 rounded-xl bg-muted p-3 lg:grid-cols-[auto_minmax(0,1fr)]" data-slot="grid-window">
       <div className="rounded-xl bg-card">
         <Suspense fallback={<CalendarFallback />}>
-          <Calendar
+          <ZonedCalendar
+            timeZone={timeZone}
             mode="range"
             disabled={readOnly}
             selected={{ from, to }}

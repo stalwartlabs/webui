@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [2.3.2] - Unreleased
+
+### Fixed
+- Booking and poll forms: the calendar marks today, and opens on the current month, in the time zone of the form instead of the browser's.
+
 ## [2.3.1] - 2026-12-16
 
 ### Fixed

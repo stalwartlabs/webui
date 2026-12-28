@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-import { lazy, Suspense, useId } from 'react';
+import { lazy, Suspense, useId, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Calendar as CalendarIcon, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,13 +13,20 @@ import { useDateTimeZone } from '@/components/forms/formContext';
 import { LocalTimeInput } from '@/components/forms/widgets/LocalTimeInput';
 import { useNow } from '@/hooks/useNow';
 import { formatInZone } from '@/lib/format';
-import { localTimeFromMinutes, parseLocalTime, type LocalDate } from '@/lib/localDateTime';
+import { localDateToCalendarDate, localTimeFromMinutes, parseLocalTime, type LocalDate } from '@/lib/localDateTime';
 import { cn } from '@/lib/utils';
 import { browserTimeZone, isoUtc, wallClock, zonedToUtc } from '@/lib/zonedTime';
 import type { ControlProps, WidgetProps } from '@/components/forms/widgets/types';
 import type { FieldTypeUtcDateTime } from '@/types/schema';
 
 export const Calendar = lazy(() => import('@/components/ui/calendar').then((m) => ({ default: m.Calendar })));
+
+type ZonedCalendarProps = ComponentProps<typeof Calendar> & { timeZone: string };
+
+export function ZonedCalendar({ timeZone, ...props }: ZonedCalendarProps) {
+  const now = useNow();
+  return <Calendar {...props} today={localDateToCalendarDate(wallClock(now, timeZone).date)} />;
+}
 
 const DISPLAY: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
 
@@ -88,7 +95,8 @@ export function DateTimeInput({
           </PopoverTrigger>
           <PopoverContent className="w-auto overflow-hidden p-0" align="start">
             <Suspense fallback={<CalendarFallback />}>
-              <Calendar
+              <ZonedCalendar
+                timeZone={timeZone}
                 mode="single"
                 selected={shownDay}
                 defaultMonth={shownDay}
